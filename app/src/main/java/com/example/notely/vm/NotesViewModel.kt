@@ -1,0 +1,73 @@
+package com.example.notely.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.notely.data.repository.NotesRepository
+import com.example.notely.data.settings.SettingsRepository
+import com.example.notely.domain.AppSettings
+import com.example.notely.domain.Note
+import com.example.notely.domain.NoteSort
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class NotesViewModel @Inject constructor(
+    private val repository: NotesRepository,
+    private val settingsRepository: SettingsRepository
+) : ViewModel() {
+
+    private val query = MutableStateFlow("")
+
+    val settings: StateFlow<AppSettings> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    val notes: StateFlow<List<Note>> = combine(settings, query) { s, q -> s to q }
+        .flatMapLatest { (s, q) ->
+            if (q.isBlank()) repository.observeActive(s.sort) else repository.search(q)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val archived: StateFlow<List<Note>> = repository.observeArchived()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val trash: StateFlow<List<Note>> = repository.observeTrash()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setQuery(value: String) {
+        query.value = value
+    }
+
+    fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
+
+    fun toggleGridView() = viewModelScope.launch { settingsRepository.setGridView(!settings.value.gridView) }
+
+    fun togglePin(note: Note) = viewModelScope.launch { repository.setPinned(note.id, !note.pinned) }
+
+    fun archive(note: Note) = viewModelScope.launch { repository.setArchived(note.id, true) }
+
+    fun trash(note: Note) = viewModelScope.launch { repository.trash(note.id) }
+
+    fun unarchive(note: Note) = viewModelScope.launch { repository.setArchived(note.id, false) }
+
+    fun restore(note: Note) = viewModelScope.launch { repository.restore(note.id) }
+
+    fun deleteForever(note: Note) = viewModelScope.launch { repository.deleteForever(note.id) }
+
+    /** The 30-day purge, run whenever the trash is opened. */
+    fun purgeOldTrash() = viewModelScope.launch { repository.purgeOldTrash() }
+
+    /** Creates a note and hands its id back so the screen can open it. */
+    fun create(onCreated: (String) -> Unit) = viewModelScope.launch {
+        val note = repository.create()
+        onCreated(note.id)
+    }
+}

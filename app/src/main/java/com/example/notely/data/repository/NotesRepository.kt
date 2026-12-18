@@ -1,0 +1,134 @@
+package com.example.notely.data.repository
+
+import com.example.notely.data.local.NoteDao
+import com.example.notely.data.local.NoteEntity
+import com.example.notely.domain.ChecklistItem
+import com.example.notely.domain.Note
+import com.example.notely.domain.NoteColor
+import com.example.notely.domain.NoteSort
+import com.example.notely.domain.SyncState
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+
+/**
+ * Room is the source of truth. Every write stamps updatedAt and marks the note DIRTY so the
+ * sync engine can find it later; nothing here talks to the network.
+ */
+@Singleton
+class NotesRepository @Inject constructor(
+    private val dao: NoteDao,
+    private val json: Json
+) {
+
+    fun observeActive(sort: NoteSort): Flow<List<Note>> =
+        dao.observeActive().map { list -> sortNotes(list.map { it.toDomain(json) }, sort) }
+
+    fun observeArchived(): Flow<List<Note>> = dao.observeArchived().map { list -> list.map { it.toDomain(json) } }
+
+    fun observeTrash(): Flow<List<Note>> = dao.observeTrash().map { list -> list.map { it.toDomain(json) } }
+
+    fun observeNote(id: String): Flow<Note?> = dao.observeById(id).map { it?.toDomain(json) }
+
+    fun search(query: String): Flow<List<Note>> =
+        dao.search(query).map { list -> list.map { it.toDomain(json) } }
+
+    suspend fun get(id: String): Note? = dao.getById(id)?.toDomain(json)
+
+    suspend fun create(
+        title: String = "",
+        body: String = "",
+        color: NoteColor = NoteColor.DEFAULT,
+        labels: List<String> = emptyList(),
+        checklist: List<ChecklistItem> = emptyList()
+    ): Note {
+        val now = System.currentTimeMillis()
+        val note = Note(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            body = body,
+            checklist = checklist,
+            color = color,
+            labels = labels,
+            pinned = false,
+            archived = false,
+            trashed = false,
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+            syncState = SyncState.DIRTY,
+            remoteFileId = null,
+            remoteVersion = null
+        )
+        dao.upsert(NoteEntity.fromDomain(note, json))
+        return note
+    }
+
+    /** Saves the editable parts. A note that is left completely empty is removed again. */
+    suspend fun save(
+        id: String,
+        title: String,
+        body: String,
+        checklist: List<ChecklistItem>,
+        color: NoteColor,
+        labels: List<String>
+    ) {
+        val existing = dao.getById(id) ?: return
+        val updated = existing.toDomain(json).copy(
+            title = title,
+            body = body,
+            checklist = checklist,
+            color = color,
+            labels = labels,
+            updatedAt = System.currentTimeMillis(),
+            syncState = SyncState.DIRTY
+        )
+        if (updated.isEmpty) dao.deleteById(id) else dao.upsert(NoteEntity.fromDomain(updated, json))
+    }
+
+    suspend fun setPinned(id: String, pinned: Boolean) = mutate(id) { it.copy(pinned = pinned) }
+
+    suspend fun setArchived(id: String, archived: Boolean) = mutate(id) {
+        it.copy(archived = archived, pinned = if (archived) false else it.pinned)
+    }
+
+    suspend fun trash(id: String) = mutate(id) {
+        it.copy(trashed = true, deletedAt = System.currentTimeMillis(), syncState = SyncState.PENDING_DELETE)
+    }
+
+    suspend fun restore(id: String) = mutate(id) {
+        it.copy(trashed = false, deletedAt = null, syncState = SyncState.DIRTY)
+    }
+
+    suspend fun deleteForever(id: String) = dao.deleteById(id)
+
+    suspend fun purgeOldTrash(days: Int = 30): Int {
+        val cutoff = System.currentTimeMillis() - days.toLong() * 24 * 60 * 60 * 1000
+        val expired = dao.getTrashedOlderThan(cutoff)
+        dao.purgeTrashedOlderThan(cutoff)
+        return expired.size
+    }
+
+    suspend fun pendingSync(): List<Note> = dao.getPendingSync().map { it.toDomain(json) }
+
+    suspend fun withRemoteFile(): List<Note> = dao.getWithRemoteFile().map { it.toDomain(json) }
+
+    suspend fun upsertAll(notes: List<Note>) = dao.upsertAll(notes.map { NoteEntity.fromDomain(it, json) })
+
+    suspend fun count(): Int = dao.count()
+
+    private suspend fun mutate(id: String, block: (Note) -> Note) {
+        val existing = dao.getById(id) ?: return
+        val updated = block(existing.toDomain(json)).copy(updatedAt = System.currentTimeMillis())
+        dao.upsert(NoteEntity.fromDomain(updated, json))
+    }
+
+    private fun sortNotes(notes: List<Note>, sort: NoteSort): List<Note> = when (sort) {
+        NoteSort.UPDATED -> notes.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedAt })
+        NoteSort.CREATED -> notes.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.createdAt })
+        NoteSort.TITLE -> notes.sortedWith(compareByDescending<Note> { it.pinned }.thenBy { it.title.lowercase() })
+    }
+}

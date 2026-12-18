@@ -1,0 +1,76 @@
+package com.example.notely.data.local
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.example.notely.domain.ChecklistItem
+import com.example.notely.domain.Note
+import com.example.notely.domain.NoteColor
+import com.example.notely.domain.SyncState
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+@Entity(
+    tableName = "notes",
+    indices = [Index("updatedAt"), Index("trashed"), Index("archived"), Index("pinned")]
+)
+data class NoteEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val body: String,
+    val checklistJson: String,
+    val color: Int,
+    val labels: String,
+    val pinned: Boolean,
+    val archived: Boolean,
+    val trashed: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+    val syncState: String,
+    val remoteFileId: String?,
+    val remoteVersion: String?
+) {
+    fun toDomain(json: Json): Note = Note(
+        id = id,
+        title = title,
+        body = body,
+        checklist = if (checklistJson.isBlank()) emptyList() else runCatching {
+            json.decodeFromString(ListSerializer(ChecklistItem.serializer()), checklistJson)
+        }.getOrElse { emptyList() },
+        color = NoteColor.fromIndex(color),
+        labels = labels.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+        pinned = pinned,
+        archived = archived,
+        trashed = trashed,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        deletedAt = deletedAt,
+        syncState = runCatching { SyncState.valueOf(syncState) }.getOrElse { SyncState.DIRTY },
+        remoteFileId = remoteFileId,
+        remoteVersion = remoteVersion
+    )
+
+    companion object {
+        fun fromDomain(note: Note, json: Json): NoteEntity = NoteEntity(
+            id = note.id,
+            title = note.title,
+            body = note.body,
+            checklistJson = if (note.checklist.isEmpty()) "" else json.encodeToString(
+                ListSerializer(ChecklistItem.serializer()),
+                note.checklist
+            ),
+            color = note.color.ordinal,
+            labels = note.labels.joinToString(","),
+            pinned = note.pinned,
+            archived = note.archived,
+            trashed = note.trashed,
+            createdAt = note.createdAt,
+            updatedAt = note.updatedAt,
+            deletedAt = note.deletedAt,
+            syncState = note.syncState.name,
+            remoteFileId = note.remoteFileId,
+            remoteVersion = note.remoteVersion
+        )
+    }
+}

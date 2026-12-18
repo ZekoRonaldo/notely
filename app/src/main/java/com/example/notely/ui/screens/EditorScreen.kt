@@ -1,0 +1,488 @@
+package com.example.notely.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.notely.ai.AiAction
+import com.example.notely.ai.PromptTemplates
+import com.example.notely.domain.NoteColor
+import com.example.notely.vm.AiUi
+import com.example.notely.vm.EditorViewModel
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun EditorScreen(
+    viewModel: EditorViewModel,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit = {}
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val ai by viewModel.ai.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    var bodyValue by remember(state.id) { mutableStateOf(TextFieldValue(state.body)) }
+    androidx.compose.runtime.LaunchedEffect(state.body) {
+        if (state.body != bodyValue.text) {
+            bodyValue = bodyValue.copy(text = state.body, selection = TextRange(state.body.length))
+        }
+    }
+    var colorSheet by remember { mutableStateOf(false) }
+    var newItem by remember { mutableStateOf("") }
+    var newLabel by remember { mutableStateOf("") }
+    val dark = isSystemInDarkTheme()
+    val scroll = rememberScrollState()
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.saveNow() }
+    }
+
+    Scaffold(
+        containerColor = Color(if (dark) state.color.dark else state.color.light),
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = {
+                        viewModel.saveNow()
+                        onBack()
+                    }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { viewModel.undo() }, enabled = state.canUndo) {
+                        Text("Undo")
+                    }
+                    TextButton(onClick = { viewModel.redo() }, enabled = state.canRedo) {
+                        Text("Redo")
+                    }
+                    TextButton(onClick = { viewModel.openAi() }) {
+                        Text("AI")
+                    }
+                    IconButton(onClick = { colorSheet = true }) {
+                        Icon(Icons.Filled.Create, contentDescription = "Note colour")
+                    }
+                    IconButton(onClick = { viewModel.togglePin() }) {
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = if (state.pinned) "Unpin" else "Pin",
+                            tint = if (state.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { viewModel.trash(onBack) }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Move to trash")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${state.wordCount} words  ·  ${state.charCount} characters",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Saves as you type",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(scroll)
+                .padding(horizontal = 16.dp)
+        ) {
+            TextField(
+                value = state.title,
+                onValueChange = viewModel::setTitle,
+                placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
+                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextField(
+                value = bodyValue,
+                onValueChange = { newValue ->
+                    bodyValue = newValue
+                    viewModel.setBody(newValue.text)
+                    val sel = newValue.selection
+                    viewModel.setSelection(if (sel.collapsed) null else minOf(sel.start, sel.end)..(maxOf(sel.start, sel.end) - 1))
+                },
+                placeholder = { Text("Start writing…") },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 160.dp)
+            )
+
+            // Checklist
+            Text(
+                text = "Checklist",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+            )
+            state.checklist.forEach { item ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = item.checked, onCheckedChange = { viewModel.toggleChecklistItem(item.id) })
+                    TextField(
+                        value = item.text,
+                        onValueChange = { viewModel.setChecklistText(item.id, it) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { viewModel.removeChecklistItem(item.id) }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Remove item")
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newItem,
+                    onValueChange = { newItem = it },
+                    placeholder = { Text("Add an item") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        viewModel.addChecklistItem(newItem)
+                        newItem = ""
+                    }),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = {
+                    viewModel.addChecklistItem(newItem)
+                    newItem = ""
+                }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add checklist item")
+                }
+            }
+
+            // Labels
+            Text(
+                text = "Labels",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.labels.forEach { label ->
+                    InputChip(
+                        selected = false,
+                        onClick = { viewModel.removeLabel(label) },
+                        label = { Text(label) },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remove label") }
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newLabel,
+                    onValueChange = { newLabel = it },
+                    placeholder = { Text("Add a label") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    viewModel.addLabel(newLabel)
+                    newLabel = ""
+                }) { Text("Add") }
+            }
+
+            Box(Modifier.size(24.dp))
+        }
+    }
+
+    if (colorSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { colorSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Note colour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
+                    items(NoteColor.entries) { color ->
+                        Box(
+                            modifier = Modifier
+                                .padding(10.dp)
+                                .size(56.dp)
+                                .background(Color(if (dark) color.dark else color.light), CircleShape)
+                                .border(
+                                    width = if (color == state.color) 3.dp else 1.dp,
+                                    color = if (color == state.color) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    viewModel.setColor(color)
+                                    colorSheet = false
+                                }
+                        )
+                    }
+                }
+                Text(
+                    text = "Card colour. Text stays readable in light and dark.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+
+    if (ai !is AiUi.Hidden) {
+        ModalBottomSheet(
+            onDismissRequest = { viewModel.closeAi() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            AiSheetContent(
+                state = ai,
+                clipboard = { text -> clipboard.setText(AnnotatedString(text)) },
+                onChoose = { action, language -> viewModel.chooseAction(action, language) },
+                onAcceptConsent = { viewModel.acceptConsentAndRun() },
+                onDeclineConsent = { viewModel.declineConsent() },
+                onReplace = { result -> viewModel.applyAiReplace(result) },
+                onInsert = { result -> viewModel.applyAiInsert(result) },
+                onRetry = { viewModel.retryAi() },
+                onClose = { viewModel.closeAi() },
+                onOpenSettings = {
+                    viewModel.closeAi()
+                    onOpenSettings()
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiSheetContent(
+    state: AiUi,
+    clipboard: (String) -> Unit,
+    onChoose: (AiAction, String?) -> Unit,
+    onAcceptConsent: () -> Unit,
+    onDeclineConsent: () -> Unit,
+    onReplace: (String) -> Unit,
+    onInsert: (String) -> Unit,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    var translating by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        when (state) {
+            AiUi.Hidden -> Unit
+
+            AiUi.Actions -> {
+                Text("AI actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Applies to the text you selected, or the whole note if nothing is selected.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AiAction.entries.forEach { action ->
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                if (action == AiAction.TRANSLATE) translating = !translating
+                                else onChoose(action, null)
+                            },
+                            label = { Text(action.shortLabel) }
+                        )
+                    }
+                }
+                if (translating) {
+                    HorizontalDivider()
+                    Text("Translate into", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PromptTemplates.languages.forEach { language ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { onChoose(AiAction.TRANSLATE, language) },
+                                label = { Text(language) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            is AiUi.NeedsKey -> {
+                Text("A Gemini key is needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "AI actions send the text you are working on to Google's Gemini API, and that needs your own API key. Add it in Settings and come back.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onOpenSettings) { Text("Open Settings") }
+                    TextButton(onClick = onClose) { Text("Not now") }
+                }
+            }
+
+            is AiUi.Consent -> {
+                Text("Before the first AI action", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "This sends the selected text, or the whole note if nothing is selected, to Google's Gemini API using your own key. Nothing else is sent: no other notes, no account details, no usage data. The answer comes back into this note only when you press Replace or Insert below.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onAcceptConsent) { Text("I understand, continue") }
+                    TextButton(onClick = onDeclineConsent) { Text("Cancel") }
+                }
+            }
+
+            is AiUi.Running -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    Text(state.action.label, style = MaterialTheme.typography.titleSmall)
+                }
+                Text(
+                    text = state.result.ifBlank { "Thinking…" },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onClose) { Text("Cancel") }
+                }
+            }
+
+            is AiUi.Done -> {
+                Text(state.action.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Original", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = state.original,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 120.dp)
+                )
+                Text("Gemini", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = state.result,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp)
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onReplace(state.result) }) { Text("Replace") }
+                    Button(onClick = { onInsert(state.result) }) { Text("Insert below") }
+                    TextButton(onClick = { clipboard(state.result) }) { Text("Copy") }
+                    TextButton(onClick = onRetry) { Text("Retry") }
+                    TextButton(onClick = onClose) { Text("Discard") }
+                }
+            }
+
+            is AiUi.Failed -> {
+                Text("That did not work", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(state.message, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.needsKey) {
+                        Button(onClick = onOpenSettings) { Text("Open Settings") }
+                    } else {
+                        Button(onClick = onRetry) { Text("Try again") }
+                    }
+                    TextButton(onClick = onClose) { Text("Close") }
+                }
+            }
+        }
+    }
+}

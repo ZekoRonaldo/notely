@@ -1,0 +1,360 @@
+package com.example.notely.vm
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.notely.ai.AiAction
+import com.example.notely.ai.AiError
+import com.example.notely.ai.GeminiClient
+import com.example.notely.data.repository.NotesRepository
+import com.example.notely.data.settings.SettingsRepository
+import com.example.notely.util.SecureKeyStore
+import com.example.notely.domain.ChecklistItem
+import com.example.notely.domain.Note
+import com.example.notely.domain.NoteColor
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+
+data class EditorUiState(
+    val id: String = "",
+    val title: String = "",
+    val body: String = "",
+    val checklist: List<ChecklistItem> = emptyList(),
+    val labels: List<String> = emptyList(),
+    val color: NoteColor = NoteColor.DEFAULT,
+    val pinned: Boolean = false,
+    val loaded: Boolean = false,
+    val wordCount: Int = 0,
+    val charCount: Int = 0,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false
+)
+
+/** Everything the AI sheet needs to render. */
+sealed interface AiUi {
+    data object Hidden : AiUi
+    data object Actions : AiUi
+    data class NeedsKey(val action: AiAction) : AiUi
+    data class Consent(val action: AiAction, val language: String?) : AiUi
+    data class Running(val action: AiAction, val original: String, val result: String) : AiUi
+    data class Done(val action: AiAction, val original: String, val result: String) : AiUi
+    data class Failed(val action: AiAction, val message: String, val needsKey: Boolean = false) : AiUi
+}
+
+@HiltViewModel
+class EditorViewModel @Inject constructor(
+    private val repository: NotesRepository,
+    private val geminiClient: GeminiClient,
+    private val secureKeyStore: SecureKeyStore,
+    private val settingsRepository: SettingsRepository,
+    savedStateHandle: SavedStateHandle
+) : ViewModel() {
+
+    private val noteId: String = savedStateHandle.get<String>("noteId") ?: ""
+
+    private val _state = MutableStateFlow(EditorUiState(id = noteId))
+    val state: StateFlow<EditorUiState> = _state
+
+    private var autosaveJob: Job? = null
+    private val undoStack = ArrayDeque<Pair<String, String>>()
+    private val redoStack = ArrayDeque<Pair<String, String>>()
+
+    init {
+        viewModelScope.launch {
+            repository.observeNote(noteId).collect { note ->
+                if (note != null && !_state.value.loaded) {
+                    _state.value = _state.value.copy(
+                        title = note.title,
+                        body = note.body,
+                        checklist = note.checklist,
+                        labels = note.labels,
+                        color = note.color,
+                        pinned = note.pinned,
+                        loaded = true
+                    ).withCounts()
+                }
+            }
+        }
+    }
+
+    fun setTitle(value: String) = edit(value, _state.value.body)
+
+    fun setBody(value: String) = edit(_state.value.title, value)
+
+    private fun edit(title: String, body: String) {
+        val current = _state.value
+        if (current.title == title && current.body == body) return
+        undoStack.addLast(current.title to current.body)
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _state.value = current.copy(title = title, body = body, canUndo = true, canRedo = false).withCounts()
+        scheduleAutosave()
+    }
+
+    fun undo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        val current = _state.value
+        redoStack.addLast(current.title to current.body)
+        _state.value = current.copy(
+            title = previous.first,
+            body = previous.second,
+            canUndo = undoStack.isNotEmpty(),
+            canRedo = true
+        ).withCounts()
+        scheduleAutosave()
+    }
+
+    fun redo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        val current = _state.value
+        undoStack.addLast(current.title to current.body)
+        _state.value = current.copy(
+            title = next.first,
+            body = next.second,
+            canUndo = true,
+            canRedo = redoStack.isNotEmpty()
+        ).withCounts()
+        scheduleAutosave()
+    }
+
+    fun addChecklistItem(text: String) {
+        if (text.isBlank()) return
+        _state.value = _state.value.copy(
+            checklist = _state.value.checklist + ChecklistItem(
+                id = java.util.UUID.randomUUID().toString(),
+                text = text.trim()
+            )
+        )
+        scheduleAutosave()
+    }
+
+    fun setChecklistText(id: String, text: String) {
+        _state.value = _state.value.copy(
+            checklist = _state.value.checklist.map { if (it.id == id) it.copy(text = text) else it }
+        )
+        scheduleAutosave()
+    }
+
+    fun toggleChecklistItem(id: String) {
+        _state.value = _state.value.copy(
+            checklist = _state.value.checklist.map { if (it.id == id) it.copy(checked = !it.checked) else it }
+        )
+        scheduleAutosave()
+    }
+
+    fun removeChecklistItem(id: String) {
+        _state.value = _state.value.copy(checklist = _state.value.checklist.filterNot { it.id == id })
+        scheduleAutosave()
+    }
+
+    fun addLabel(label: String) {
+        val clean = label.trim().removePrefix("#")
+        if (clean.isBlank()) return
+        if (_state.value.labels.any { it.equals(clean, ignoreCase = true) }) return
+        _state.value = _state.value.copy(labels = _state.value.labels + clean)
+        scheduleAutosave()
+    }
+
+    fun removeLabel(label: String) {
+        _state.value = _state.value.copy(labels = _state.value.labels.filterNot { it.equals(label, ignoreCase = true) })
+        scheduleAutosave()
+    }
+
+    fun setColor(color: NoteColor) {
+        _state.value = _state.value.copy(color = color)
+        scheduleAutosave()
+    }
+
+    fun togglePin() {
+        _state.value = _state.value.copy(pinned = !_state.value.pinned)
+        viewModelScope.launch { repository.setPinned(noteId, _state.value.pinned) }
+    }
+
+    fun trash(onDone: () -> Unit) = viewModelScope.launch {
+        repository.trash(noteId)
+        onDone()
+    }
+
+    /** Saves right away, for leaving the screen. */
+    fun saveNow() {
+        autosaveJob?.cancel()
+        viewModelScope.launch { persist() }
+    }
+
+
+    // ---- AI -------------------------------------------------------------------
+
+    private val _ai = MutableStateFlow<AiUi>(AiUi.Hidden)
+    val ai: StateFlow<AiUi> = _ai
+
+    private var aiJob: Job? = null
+    private var lastAction: AiAction? = null
+    private var lastLanguage: String? = null
+
+    fun openAi() {
+        _ai.value = if (secureKeyStore.hasGeminiKey()) AiUi.Actions else AiUi.NeedsKey(AiAction.ENHANCE)
+    }
+
+    fun closeAi() {
+        aiJob?.cancel()
+        _ai.value = AiUi.Hidden
+    }
+
+    fun chooseAction(action: AiAction, language: String? = null) {
+        if (!secureKeyStore.hasGeminiKey()) {
+            _ai.value = AiUi.NeedsKey(action)
+            return
+        }
+        lastAction = action
+        lastLanguage = language
+        if (!secureKeyStore.hasAiConsent()) {
+            _ai.value = AiUi.Consent(action, language)
+        } else {
+            runAction(action, language)
+        }
+    }
+
+    fun acceptConsentAndRun() {
+        val action = lastAction ?: return
+        secureKeyStore.setAiConsent(true)
+        runAction(action, lastLanguage)
+    }
+
+    fun declineConsent() {
+        _ai.value = AiUi.Hidden
+    }
+
+    fun retryAi() {
+        val action = lastAction ?: return
+        runAction(action, lastLanguage)
+    }
+
+    fun dismissAi() {
+        aiJob?.cancel()
+        _ai.value = AiUi.Hidden
+    }
+
+    private fun runAction(action: AiAction, language: String?) {
+        val key = secureKeyStore.geminiKey()
+        if (key == null) {
+            _ai.value = AiUi.NeedsKey(action)
+            return
+        }
+        val source = selectionOrWholeText()
+        if (source.isBlank()) {
+            _ai.value = AiUi.Failed(action, "There is no text to work on yet.")
+            return
+        }
+        aiJob?.cancel()
+        _ai.value = AiUi.Running(action, source, "")
+        aiJob = viewModelScope.launch {
+            try {
+                val model = settingsRepository.settings.first().geminiModel
+                geminiClient.stream(
+                    apiKey = key,
+                    model = model,
+                    action = action,
+                    text = source,
+                    language = language
+                ).collect { delta ->
+                    val current = _ai.value
+                    if (current is AiUi.Running) {
+                        _ai.value = current.copy(result = current.result + delta)
+                    }
+                }
+                val finished = _ai.value
+                if (finished is AiUi.Running) {
+                    if (finished.result.isBlank()) {
+                        _ai.value = AiUi.Failed(action, AiError.Empty().message ?: "Empty answer")
+                    } else {
+                        _ai.value = AiUi.Done(action, finished.original, finished.result.trim())
+                    }
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: AiError) {
+                _ai.value = AiUi.Failed(action, error.message ?: "Gemini request failed", error is AiError.NoKey || error is AiError.InvalidKey)
+            } catch (t: Throwable) {
+                _ai.value = AiUi.Failed(action, t.message ?: "Gemini request failed")
+            }
+        }
+    }
+
+    /** The text the action applies to: the selection if the user has one, otherwise the note. */
+    private var selection: IntRange? = null
+
+    fun setSelection(range: IntRange?) {
+        selection = range
+    }
+
+    private fun selectionOrWholeText(): String {
+        val s = _state.value
+        val range = selection
+        val text = if (s.body.isNotBlank()) s.body else s.title
+        if (range != null && range.first >= 0 && range.last < text.length && range.first <= range.last) {
+            return text.substring(range.first, range.last + 1)
+        }
+        return text
+    }
+
+    /** Replaces the selection (or the whole body) with the AI result, as one undoable edit. */
+    fun applyAiReplace(result: String) {
+        val s = _state.value
+        val range = selection
+        val body = s.body
+        val newBody = if (range != null && range.first >= 0 && range.last < body.length && range.first <= range.last) {
+            body.replaceRange(range.first, range.last + 1, result)
+        } else {
+            result
+        }
+        _state.value = s.copy(body = newBody).withCounts()
+        scheduleAutosave()
+        _ai.value = AiUi.Hidden
+    }
+
+    /** Inserts the result below the selection (or at the end of the note). */
+    fun applyAiInsert(result: String) {
+        val s = _state.value
+        val range = selection
+        val body = s.body
+        val at = if (range != null && range.last < body.length) range.last + 1 else body.length
+        val newBody = body.substring(0, at) + "\n" + result + body.substring(at)
+        _state.value = s.copy(body = newBody).withCounts()
+        scheduleAutosave()
+        _ai.value = AiUi.Hidden
+    }
+
+    private fun scheduleAutosave() {
+        autosaveJob?.cancel()
+        autosaveJob = viewModelScope.launch {
+            delay(500)
+            persist()
+        }
+    }
+
+    private suspend fun persist() {
+        val s = _state.value
+        if (!s.loaded) return
+        repository.save(
+            id = noteId,
+            title = s.title,
+            body = s.body,
+            checklist = s.checklist,
+            color = s.color,
+            labels = s.labels
+        )
+    }
+
+    private fun EditorUiState.withCounts(): EditorUiState {
+        val text = (title + " " + body).trim()
+        val words = if (text.isEmpty()) 0 else text.split(Regex("\\s+")).count { it.isNotBlank() }
+        return copy(wordCount = words, charCount = title.length + body.length, canUndo = undoStack.isNotEmpty(), canRedo = redoStack.isNotEmpty())
+    }
+}
