@@ -38,6 +38,15 @@ android {
     }
 
     signingConfigs {
+        // The debug build is signed with the keystore committed in this repository, so every
+        // machine and every CI run produces an APK with the same certificate and updates
+        // install over the top. A clean runner would otherwise mint a new debug key every run.
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))

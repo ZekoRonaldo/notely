@@ -10,4 +10,8 @@ captures/
 keystore.properties
 *.jks
 *.keystore
-keystore/
+keystore/*
+# The debug keystore is committed on purpose: every CI run signs the debug build with it so
+# an update installs over the previous one instead of failing with a signature mismatch.
+# It is a debug key with the well-known password, not a release key.
+!keystore/debug.keystore
