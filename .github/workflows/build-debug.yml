@@ -29,9 +29,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The runner image already ships the Android SDK at /usr/local/lib/android/sdk with
+      # cmdline-tools on PATH, so there is nothing to set up here. The android-actions/setup-android
+      # action is deliberately not used: it runs `sdkmanager tools`, and that package no longer
+      # exists in the SDK repository, which fails the whole job.
       # The project compiles against compileSdk 37 with minor version 2 because current
       # AndroidX metadata requires it; that platform is not on the runner image by default.
       - name: Install SDK platform and build tools
