@@ -1,11 +1,24 @@
 package com.example.notely
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 /**
- * WorkManager is deliberately absent until sync exists: it is only needed for the periodic
- * Drive sync, and leaving it out keeps the APK and the permission set smaller for now.
+ * WorkManager is initialised on demand so its workers can be built by Hilt: the default initializer is
+ * removed in the manifest and this class supplies the factory instead. The periodic sync is the only
+ * background work the app has.
  */
 @HiltAndroidApp
-class NotelyApp : Application()
+class NotelyApp : Application(), Configuration.Provider {
+
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
+}

@@ -124,6 +124,16 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
 
+    // Sync: WorkManager for the periodic job, Credential Manager and Google Identity for the
+    // sign-in, and the Drive REST API over the Retrofit stack that is already here.
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+    implementation(libs.play.services.auth)
+
 
 
     implementation(libs.retrofit)
@@ -138,5 +148,6 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.androidx.room.testing)
 }

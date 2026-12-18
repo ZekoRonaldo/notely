@@ -2,6 +2,9 @@ package com.example.notely.vm
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.app.Activity
+import android.content.Intent
+import android.content.IntentSender
 import com.example.notely.BuildConfig
 import com.example.notely.data.settings.SettingsRepository
 import com.example.notely.domain.AppSettings
@@ -9,6 +12,9 @@ import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
+import com.example.notely.sync.SyncManager
+import com.example.notely.sync.auth.GoogleAuthManager
+import com.example.notely.sync.auth.SignInResult
 import com.example.notely.util.SecureKeyStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -21,7 +27,9 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val secureKeyStore: SecureKeyStore
+    private val secureKeyStore: SecureKeyStore,
+    private val syncManager: SyncManager,
+    private val googleAuth: GoogleAuthManager
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
@@ -30,8 +38,44 @@ class SettingsViewModel @Inject constructor(
     private val _hasGeminiKey = MutableStateFlow(secureKeyStore.hasGeminiKey())
     val hasGeminiKey: StateFlow<Boolean> = _hasGeminiKey
 
-    /** Empty until he adds the OAuth web client id to local.properties and rebuilds. */
+    /** Empty until the OAuth web client id is in local.properties and the app is rebuilt. */
     val syncConfigured: Boolean get() = BuildConfig.WEB_CLIENT_ID.isNotBlank()
+
+    val syncState: StateFlow<SyncManager.UiState> = syncManager.state
+
+    private val _signInError = MutableStateFlow<String?>(null)
+    val signInError: StateFlow<String?> = _signInError
+
+    init {
+        viewModelScope.launch { syncManager.refresh() }
+    }
+
+    /** Interactive sign-in: Credential Manager picks the account, then Google asks for the Drive scope. */
+    fun signIn(activity: Activity, onConsent: (IntentSender) -> Unit) = viewModelScope.launch {
+        _signInError.value = null
+        when (val result = googleAuth.signIn(activity)) {
+            is SignInResult.SignedIn -> syncManager.onSignedIn(result.email)
+            is SignInResult.NeedsConsent -> onConsent(result.intent)
+            is SignInResult.Failed -> _signInError.value = result.message
+            SignInResult.Cancelled -> Unit
+            SignInResult.NotConfigured -> _signInError.value = SyncManager.NOT_CONFIGURED_MESSAGE
+        }
+    }
+
+    /** The result of the consent screen the sign-in asked for. */
+    fun completeConsent(data: Intent?) = viewModelScope.launch {
+        when (val result = googleAuth.completeConsent(data)) {
+            is SignInResult.SignedIn -> syncManager.onSignedIn(result.email)
+            is SignInResult.Failed -> _signInError.value = result.message
+            is SignInResult.NeedsConsent -> _signInError.value = "Google asked for consent again; try once more."
+            SignInResult.Cancelled -> Unit
+            SignInResult.NotConfigured -> _signInError.value = SyncManager.NOT_CONFIGURED_MESSAGE
+        }
+    }
+
+    fun syncNow() = viewModelScope.launch { syncManager.syncNow() }
+
+    fun signOut() = viewModelScope.launch { syncManager.onSignedOut() }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     fun setPreset(preset: ThemePreset) = viewModelScope.launch { settingsRepository.setPreset(preset) }

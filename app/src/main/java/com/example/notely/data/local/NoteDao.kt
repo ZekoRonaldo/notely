@@ -37,6 +37,12 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE remoteFileId IS NOT NULL")
     suspend fun getWithRemoteFile(): List<NoteEntity>
 
+    @Query("SELECT * FROM notes WHERE remoteFileId = :fileId LIMIT 1")
+    suspend fun getByRemoteFileId(fileId: String): NoteEntity?
+
+    @Query("SELECT * FROM notes")
+    suspend fun getAll(): List<NoteEntity>
+
     @Query("SELECT * FROM notes WHERE trashed = 1 AND deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun getTrashedOlderThan(cutoff: Long): List<NoteEntity>
 

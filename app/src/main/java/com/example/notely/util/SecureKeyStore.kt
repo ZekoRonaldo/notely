@@ -39,6 +39,37 @@ class SecureKeyStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun hasGeminiKey(): Boolean = geminiKey() != null
 
+    // ---- Google Drive sync token -------------------------------------------------------------
+
+    /**
+     * The Drive access token from the last interactive sign-in, encrypted like the Gemini key. The
+     * expiry and the account address are not secrets, so they are kept in the clear.
+     */
+    fun googleToken(): String? {
+        val stored = prefs.getString(KEY_GOOGLE_TOKEN, null) ?: return null
+        return runCatching { decrypt(stored) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    fun googleTokenExpiresAt(): Long = prefs.getLong(KEY_GOOGLE_EXPIRY, 0L)
+
+    fun googleAccountEmail(): String? = prefs.getString(KEY_GOOGLE_EMAIL, null)
+
+    fun setGoogleToken(token: String?, expiresAt: Long, email: String?) {
+        val editor = prefs.edit()
+        if (token.isNullOrBlank()) {
+            editor.remove(KEY_GOOGLE_TOKEN)
+        } else {
+            runCatching { encrypt(token) }.getOrNull()?.let { editor.putString(KEY_GOOGLE_TOKEN, it) }
+        }
+        editor.putLong(KEY_GOOGLE_EXPIRY, expiresAt)
+        if (email.isNullOrBlank()) editor.remove(KEY_GOOGLE_EMAIL) else editor.putString(KEY_GOOGLE_EMAIL, email)
+        editor.apply()
+    }
+
+    fun clearGoogleToken() {
+        prefs.edit().remove(KEY_GOOGLE_TOKEN).remove(KEY_GOOGLE_EXPIRY).remove(KEY_GOOGLE_EMAIL).apply()
+    }
+
     /** One-time consent before any note text is sent to Google's Gemini API. */
     fun hasAiConsent(): Boolean = prefs.getBoolean(KEY_AI_CONSENT, false)
 
@@ -88,6 +119,9 @@ class SecureKeyStore @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_ALIAS = "notely_gemini_key"
         const val KEY_GEMINI = "gemini_api_key_cipher"
         const val KEY_AI_CONSENT = "ai_consent"
+        const val KEY_GOOGLE_TOKEN = "google_access_token_cipher"
+        const val KEY_GOOGLE_EXPIRY = "google_access_token_expiry"
+        const val KEY_GOOGLE_EMAIL = "google_account_email"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_SIZE = 12
     }

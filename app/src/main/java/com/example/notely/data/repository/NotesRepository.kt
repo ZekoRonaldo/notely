@@ -123,6 +123,23 @@ class NotesRepository @Inject constructor(
 
     suspend fun upsertAll(notes: List<Note>) = dao.upsertAll(notes.map { NoteEntity.fromDomain(it, json) })
 
+    suspend fun upsert(note: Note) = dao.upsert(NoteEntity.fromDomain(note, json))
+
+    suspend fun all(): List<Note> = dao.getAll().map { it.toDomain(json) }
+
+    suspend fun byRemoteFileId(fileId: String): Note? = dao.getByRemoteFileId(fileId)?.toDomain(json)
+
+    /** Records that a note now exists in Drive, so it is no longer dirty. */
+    suspend fun markSynced(id: String, remoteFileId: String, remoteVersion: String) {
+        val existing = dao.getById(id) ?: return
+        val updated = existing.toDomain(json).copy(
+            syncState = SyncState.SYNCED,
+            remoteFileId = remoteFileId,
+            remoteVersion = remoteVersion
+        )
+        dao.upsert(NoteEntity.fromDomain(updated, json))
+    }
+
     suspend fun count(): Int = dao.count()
 
     private suspend fun mutate(id: String, block: (Note) -> Note) {

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyle
+import com.example.notely.sync.SyncManager
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
 import com.example.notely.vm.SettingsViewModel
@@ -46,10 +47,15 @@ import com.example.notely.vm.SettingsViewModel
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSignIn: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val hasKey by viewModel.hasGeminiKey.collectAsStateWithLifecycle()
+    val sync by viewModel.syncState.collectAsStateWithLifecycle()
+    val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
     var modelText by remember(settings.geminiModel) { mutableStateOf(settings.geminiModel) }
 
@@ -198,11 +204,48 @@ fun SettingsScreen(
             HorizontalDivider()
 
             Text("Google Drive sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            when {
+                !sync.configured -> Text(
+                    text = SyncManager.NOT_CONFIGURED_MESSAGE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                !sync.signedIn -> {
+                    Text(
+                        text = "Signed out. Sign in to keep your notes in your own Google Drive, inside the app's private folder.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onSignIn) { Text("Sign in with Google") }
+                }
+
+                else -> {
+                    Text(
+                        text = "Signed in as " + (sync.email ?: "a Google account"),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = if (sync.lastSyncAt > 0L) "Last sync " + formatSyncTime(sync.lastSyncAt) else "Not synced yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onSyncNow, enabled = !sync.running) {
+                            Text(if (sync.running) "Syncing…" else "Sync now")
+                        }
+                        OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+                    }
+                }
+            }
+            sync.message?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            signInError?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             Text(
-                text = if (viewModel.syncConfigured)
-                    "An OAuth client ID is built in. Sign-in arrives in the next build."
-                else
-                    "Not set up yet. This build has no OAuth client ID, so sync is switched off and nothing is sent anywhere. Add your Web client ID to local.properties and rebuild to turn it on.",
+                text = "Only the app's own folder is used: the drive.appdata scope cannot see anything else in Drive.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -216,3 +259,6 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun formatSyncTime(millis: Long): String =
+    java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(millis))

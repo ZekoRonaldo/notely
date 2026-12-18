@@ -56,6 +56,7 @@ class EditorViewModel @Inject constructor(
     private val geminiClient: GeminiClient,
     private val secureKeyStore: SecureKeyStore,
     private val settingsRepository: SettingsRepository,
+    private val syncScheduler: com.example.notely.sync.SyncScheduler,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -359,6 +360,8 @@ class EditorViewModel @Inject constructor(
             style = s.style,
             labels = s.labels
         )
+        // Post-edit sync. The request is unique work, so a burst of typing leaves one job behind.
+        syncScheduler.requestImmediate()
     }
 
     private fun EditorUiState.withCounts(): EditorUiState {

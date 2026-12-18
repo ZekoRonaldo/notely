@@ -24,7 +24,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class NotesViewModel @Inject constructor(
     private val repository: NotesRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val syncManager: com.example.notely.sync.SyncManager
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -46,6 +47,16 @@ class NotesViewModel @Inject constructor(
 
     fun setQuery(value: String) {
         query.value = value
+    }
+
+    /**
+     * Runs when the notes screen comes up: a sync if the account is signed in, otherwise just a
+     * refresh of what the UI shows. A signed-out or unconfigured build does nothing at all.
+     */
+    fun onForeground() = viewModelScope.launch {
+        syncManager.refresh()
+        val state = syncManager.state.value
+        if (state.configured && state.signedIn) syncManager.syncNow()
     }
 
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }

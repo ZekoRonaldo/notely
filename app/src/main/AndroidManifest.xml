@@ -21,6 +21,18 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Notely">
 
+        <!-- WorkManager starts on demand through NotelyApp so Hilt can build its workers. Only its
+             own initializer is removed; any other startup initializer still runs. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
