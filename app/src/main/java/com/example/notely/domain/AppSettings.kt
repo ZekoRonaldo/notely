@@ -24,5 +24,6 @@ data class AppSettings(
     val textScale: Float = 1f,
     val gridView: Boolean = true,
     val sort: NoteSort = NoteSort.UPDATED,
+    val defaultStyle: NoteStyle = NoteStyle.CLASSIC,
     val geminiModel: String = "gemini-4-neon"
 )

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.domain.NoteSort
+import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
 import com.example.notely.vm.SettingsViewModel
@@ -130,6 +131,22 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            Text("New notes start in", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NoteStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = settings.defaultStyle == style,
+                        onClick = { viewModel.setDefaultStyle(style) },
+                        label = { Text(style.label) }
+                    )
+                }
+            }
+            Text(
+                text = settings.defaultStyle.blurb + ". Each note can still be changed on its own in the editor.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             HorizontalDivider()
 

@@ -57,10 +57,37 @@ notely.webClientId=1234-abc.apps.googleusercontent.com
 
 The build reads that into `BuildConfig.WEB_CLIENT_ID`. While it is empty the app treats sync as "not configured" and never shows a sign-in button that would fail.
 
+## Per-note styles
+
+A note's style is separate from its colour, so two notes with the same colour can still look
+different. All five are chosen in the same bottom sheet as the colour, and the default for new notes
+lives in Settings.
+
+| Style | What it draws |
+| --- | --- |
+| Classic | Rounded card filled with the note colour, soft shadow. |
+| Paper | A softer, slightly muted fill on a tighter corner with a faint dot grain drawn in code, so it costs nothing in the APK. |
+| Outline | No fill at all: the colour becomes a 1.5 dp border and the text sits on the page. |
+| Filled | The colour takes the whole card and the text flips to whichever of the two inks contrasts better. |
+| Minimal | No card, no border: just the text on the page background. |
+
+Text colour is never left to the theme. `domain/NoteStyle.kt` resolves the ink for every style and
+colour with WCAG relative luminance, and `NoteStyleContrastTest` walks all five styles against all
+twelve colours in both light and dark and fails the build if any combination drops below 4.5:1. The
+lowest ratio in the current palette is 7.99:1.
+
+The style is stored as a new column, so the database moved to schema 2 with a real migration
+(`NotelyDatabase.MIGRATION_1_2`) that adds the column with a default of 0, which is Classic.
+`NoteStyleMigrationTest` builds a database with the schema-1 DDL and its four indices, upgrades it
+through the shipped migration, and checks that a note written before styles existed comes back
+intact and reads as Classic.
+
 ## What is in the app today
 
 - Notes list: staggered grid or single list, search across title/body/labels, sort by updated/created/title, per-note menu for pin, archive and trash, large FAB.
-- Editor: title and body, autosave 500 ms after you stop typing plus a save on leaving, undo and redo, word and character counts, 12-colour palette in a bottom sheet, pin, move to trash.
+- Templates: the + button offers a blank note or one of three starters (checklist, meeting note, journal entry), each filled with real headings rather than placeholder text.
+- Editor: title and body, autosave 500 ms after you stop typing plus a save on leaving, undo and redo, word and character counts, pin, move to trash.
+- Per-note look: five styles (Classic, Paper, Outline, Filled, Minimal) beside the 12-colour palette in one sheet, with a default style in Settings for new notes. Each note keeps its own style and colour.
 - Checklists and labels inside the editor.
 - Archive and trash screens with restore, delete forever, and a 30-day purge that runs when the trash is opened.
 - Themes: six presets (Ocean, Sunset, Forest, Grape, Candy, Mono), light/dark/system/AMOLED, dynamic colour on Android 12+, applied instantly and persisted.
@@ -72,10 +99,10 @@ The build reads that into `BuildConfig.WEB_CLIENT_ID`. While it is empty the app
 
 | Check | Result |
 | --- | --- |
-| `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 16,228,111 bytes (15.5 MB), sha256 `f18d7b6852f57b9454afb549b0a648bccf905f9bdb43ba8a417757c490eca1f9` |
+| `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 16,267,243 bytes (15.5 MB), sha256 `221d1282f405ee3bc217c55c45d8a70017c84181437bd75401c6b9613d1f5e8b` |
 | `aapt2 dump badging` on that APK | package `com.example.notely`, label "Notely", versionName 1.0, minSdk 26, targetSdk 35 |
 | `aapt2 dump permissions` on that APK | INTERNET, ACCESS_NETWORK_STATE, plus AndroidX's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. Nothing else. |
-| `./gradlew testDebugUnitTest` | **passed**, 13 tests, 0 failures: Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, and every AI prompt template |
+| `./gradlew testDebugUnitTest` | **passed**, 26 tests, 0 failures: Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, and the template content |
 | `./gradlew lintDebug` | **passed**, 0 errors, 11 warnings. The warnings are cosmetic: 3 UseKtx suggestions, 3 NewerVersionAvailable (alpha versions lint suggests but that would not build here), 2 missing monochrome launcher icons, a redundant activity label, targetSdk 35 while the latest is higher, and one obsolete SDK check. |
 | `./gradlew assembleRelease` (R8) | **not run here**. R8 needs more memory than this 2 GB build machine has; the signing procedure above is the documented path. |
 
@@ -84,8 +111,8 @@ Not run on a phone: nothing in this project has been installed or launched on a 
 ## Not done yet
 
 - Google sign-in and Drive sync (milestone 4). Needs the OAuth client.
-- Unit tests for the sync conflict logic, AI parsing and a Room DAO test (milestone 5).
-- lint run and a signed release APK: R8 needs more memory than the 2 GB build machine has, so the release path is documented above rather than produced here.
+- Unit tests for the sync conflict logic and AI response parsing (milestone 5).
+- A signed release APK: R8 needs more memory than the 2 GB build machine has, so the release path is documented above rather than produced here.
 
 ## Layout
 
@@ -94,7 +121,8 @@ app/src/main/assets/                     (nothing yet)
 app/src/main/java/com/example/notely/
   NotelyApp.kt        Hilt application, WorkManager configuration
   MainActivity.kt     single activity, navigation
-  domain/             Note, ChecklistItem, NoteColor, NoteSort, AppSettings, ThemePreset
+  domain/             Note, ChecklistItem, NoteColor, NoteStyle and NoteAppearance (colours and
+                      contrast), NoteTemplates, NoteSort, AppSettings, ThemePreset
   data/local/         Room entity, DAO, database
   data/repository/    NotesRepository, the only writer to Room
   data/settings/      DataStore settings

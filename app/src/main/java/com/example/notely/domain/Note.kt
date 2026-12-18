@@ -48,6 +48,7 @@ data class Note(
     val body: String,
     val checklist: List<ChecklistItem>,
     val color: NoteColor,
+    val style: NoteStyle = NoteStyle.CLASSIC,
     val labels: List<String>,
     val pinned: Boolean,
     val archived: Boolean,

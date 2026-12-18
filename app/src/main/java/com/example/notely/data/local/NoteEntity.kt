@@ -1,11 +1,13 @@
 package com.example.notely.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
 import com.example.notely.domain.NoteColor
+import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.SyncState
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -20,6 +22,13 @@ data class NoteEntity(
     val body: String,
     val checklistJson: String,
     val color: Int,
+    /**
+     * [NoteStyle] ordinal. Added in schema 2 with a SQL default of 0, so notes written by an older
+     * build read back as CLASSIC. The default is declared here as well, so Room's schema check
+     * agrees with the migrated table instead of rejecting the upgrade.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val style: Int = 0,
     val labels: String,
     val pinned: Boolean,
     val archived: Boolean,
@@ -39,6 +48,7 @@ data class NoteEntity(
             json.decodeFromString(ListSerializer(ChecklistItem.serializer()), checklistJson)
         }.getOrElse { emptyList() },
         color = NoteColor.fromIndex(color),
+        style = NoteStyle.fromIndex(style),
         labels = labels.split(",").map { it.trim() }.filter { it.isNotEmpty() },
         pinned = pinned,
         archived = archived,
@@ -61,6 +71,7 @@ data class NoteEntity(
                 note.checklist
             ),
             color = note.color.ordinal,
+            style = note.style.ordinal,
             labels = note.labels.joinToString(","),
             pinned = note.pinned,
             archived = note.archived,

@@ -6,6 +6,7 @@ import com.example.notely.BuildConfig
 import com.example.notely.data.settings.SettingsRepository
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.NoteSort
+import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
 import com.example.notely.util.SecureKeyStore
@@ -38,6 +39,7 @@ class SettingsViewModel @Inject constructor(
     fun setTextScale(scale: Float) = viewModelScope.launch { settingsRepository.setTextScale(scale) }
     fun setGridView(grid: Boolean) = viewModelScope.launch { settingsRepository.setGridView(grid) }
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
+    fun setDefaultStyle(style: NoteStyle) = viewModelScope.launch { settingsRepository.setDefaultStyle(style) }
     fun setModel(model: String) = viewModelScope.launch { settingsRepository.setGeminiModel(model) }
 
     fun saveGeminiKey(key: String) {

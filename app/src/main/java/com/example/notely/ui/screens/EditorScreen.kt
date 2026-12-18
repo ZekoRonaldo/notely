@@ -70,7 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
+import com.example.notely.domain.NoteAppearance
 import com.example.notely.domain.NoteColor
+import com.example.notely.domain.NoteStyle
 import com.example.notely.vm.AiUi
 import com.example.notely.vm.EditorViewModel
 
@@ -94,6 +96,7 @@ fun EditorScreen(
     var newItem by remember { mutableStateOf("") }
     var newLabel by remember { mutableStateOf("") }
     val dark = isSystemInDarkTheme()
+    val surface = NoteAppearance.surface(state.style, state.color, dark)
     val scroll = rememberScrollState()
 
     DisposableEffect(Unit) {
@@ -101,7 +104,7 @@ fun EditorScreen(
     }
 
     Scaffold(
-        containerColor = Color(if (dark) state.color.dark else state.color.light),
+        containerColor = Color(surface.fill ?: NoteAppearance.page(dark)),
         topBar = {
             TopAppBar(
                 title = {},
@@ -292,7 +295,23 @@ fun EditorScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Note colour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NoteStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = style == state.style,
+                            onClick = { viewModel.setStyle(style) },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+                Text(
+                    text = state.style.blurb,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider()
+                Text("Colour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
                     items(NoteColor.entries) { color ->
                         Box(
@@ -306,18 +325,18 @@ fun EditorScreen(
                                     else MaterialTheme.colorScheme.outlineVariant,
                                     shape = CircleShape
                                 )
-                                .clickable {
-                                    viewModel.setColor(color)
-                                    colorSheet = false
-                                }
+                                .clickable { viewModel.setColor(color) }
                         )
                     }
                 }
                 Text(
-                    text = "Card colour. Text stays readable in light and dark.",
+                    text = "Text stays readable on every style and colour, in light and dark.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                TextButton(onClick = { colorSheet = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Done")
+                }
             }
         }
     }

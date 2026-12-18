@@ -34,7 +34,9 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): NotelyDatabase =
-        Room.databaseBuilder(context, NotelyDatabase::class.java, NotelyDatabase.NAME).build()
+        Room.databaseBuilder(context, NotelyDatabase::class.java, NotelyDatabase.NAME)
+            .addMigrations(NotelyDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideNoteDao(database: NotelyDatabase): NoteDao = database.noteDao()

@@ -37,11 +37,20 @@ jobs:
       # AndroidX metadata requires it; that platform is not on the runner image by default.
       - name: Accept SDK licences and install the platform
         run: |
-          # The runner image ships the SDK but not platform 37.2, and sdkmanager refuses to
-          # install anything until the licences are accepted. The `yes` pipe answers "y" to
-          # every licence prompt: a deliberate blanket acceptance of the Android SDK licences.
-          yes | sdkmanager --licenses
-          sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+          # The runner image ships the Android SDK but does not put sdkmanager on PATH for a
+          # plain run step, so find it under the SDK root instead of assuming it is callable.
+          # The `yes` pipe answers "y" to every licence prompt: a deliberate blanket acceptance
+          # of the Android SDK licences, needed before sdkmanager will install anything.
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkm="$(ls -1 "$sdk_root"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$sdkm" ]; then
+            echo "No sdkmanager under $sdk_root/cmdline-tools; the runner image layout changed." >&2
+            ls -la "$sdk_root" >&2 || true
+            exit 1
+          fi
+          echo "Using $sdkm with the SDK at $sdk_root"
+          yes | "$sdkm" --sdk_root="$sdk_root" --licenses
+          "$sdkm" --sdk_root="$sdk_root" --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

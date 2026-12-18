@@ -7,6 +7,8 @@ import com.example.notely.data.settings.SettingsRepository
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.Note
 import com.example.notely.domain.NoteSort
+import com.example.notely.domain.NoteTemplate
+import com.example.notely.domain.NoteTemplates
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,9 +67,16 @@ class NotesViewModel @Inject constructor(
     /** The 30-day purge, run whenever the trash is opened. */
     fun purgeOldTrash() = viewModelScope.launch { repository.purgeOldTrash() }
 
-    /** Creates a note and hands its id back so the screen can open it. */
-    fun create(onCreated: (String) -> Unit) = viewModelScope.launch {
-        val note = repository.create()
-        onCreated(note.id)
-    }
+    /** Creates a note from a template and hands its id back so the screen can open it. */
+    fun create(template: NoteTemplate = NoteTemplate.BLANK, onCreated: (String) -> Unit) =
+        viewModelScope.launch {
+            val draft = NoteTemplates.build(template)
+            val note = repository.create(
+                title = draft.title,
+                body = draft.body,
+                checklist = draft.checklist,
+                style = settings.value.defaultStyle
+            )
+            onCreated(note.id)
+        }
 }

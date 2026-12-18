@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.NoteSort
+import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
 import javax.inject.Inject
@@ -27,6 +28,7 @@ class SettingsRepository @Inject constructor(
         val textScale = floatPreferencesKey("text_scale")
         val gridView = booleanPreferencesKey("grid_view")
         val sort = stringPreferencesKey("sort")
+        val defaultStyle = stringPreferencesKey("default_note_style")
         val model = stringPreferencesKey("gemini_model")
     }
 
@@ -38,6 +40,8 @@ class SettingsRepository @Inject constructor(
             textScale = prefs[Keys.textScale] ?: 1f,
             gridView = prefs[Keys.gridView] ?: true,
             sort = prefs[Keys.sort]?.let { runCatching { NoteSort.valueOf(it) }.getOrNull() } ?: NoteSort.UPDATED,
+            defaultStyle = prefs[Keys.defaultStyle]?.let { runCatching { NoteStyle.valueOf(it) }.getOrNull() }
+                ?: NoteStyle.CLASSIC,
             geminiModel = prefs[Keys.model] ?: DEFAULT_GEMINI_MODEL
         )
     }
@@ -48,6 +52,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setTextScale(scale: Float) = dataStore.edit { it[Keys.textScale] = scale }
     suspend fun setGridView(grid: Boolean) = dataStore.edit { it[Keys.gridView] = grid }
     suspend fun setSort(sort: NoteSort) = dataStore.edit { it[Keys.sort] = sort.name }
+    suspend fun setDefaultStyle(style: NoteStyle) = dataStore.edit { it[Keys.defaultStyle] = style.name }
     suspend fun setGeminiModel(model: String) = dataStore.edit { it[Keys.model] = model.trim() }
 
     companion object {

@@ -12,6 +12,7 @@ import com.example.notely.util.SecureKeyStore
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
 import com.example.notely.domain.NoteColor
+import com.example.notely.domain.NoteStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -29,6 +30,7 @@ data class EditorUiState(
     val checklist: List<ChecklistItem> = emptyList(),
     val labels: List<String> = emptyList(),
     val color: NoteColor = NoteColor.DEFAULT,
+    val style: NoteStyle = NoteStyle.CLASSIC,
     val pinned: Boolean = false,
     val loaded: Boolean = false,
     val wordCount: Int = 0,
@@ -76,6 +78,7 @@ class EditorViewModel @Inject constructor(
                         checklist = note.checklist,
                         labels = note.labels,
                         color = note.color,
+                        style = note.style,
                         pinned = note.pinned,
                         loaded = true
                     ).withCounts()
@@ -169,6 +172,11 @@ class EditorViewModel @Inject constructor(
 
     fun setColor(color: NoteColor) {
         _state.value = _state.value.copy(color = color)
+        scheduleAutosave()
+    }
+
+    fun setStyle(style: NoteStyle) {
+        _state.value = _state.value.copy(style = style)
         scheduleAutosave()
     }
 
@@ -348,6 +356,7 @@ class EditorViewModel @Inject constructor(
             body = s.body,
             checklist = s.checklist,
             color = s.color,
+            style = s.style,
             labels = s.labels
         )
     }

@@ -37,8 +37,8 @@ class MainActivity : ComponentActivity() {
                         NotesListScreen(
                             viewModel = notesViewModel,
                             onOpenNote = { id -> navController.navigate("editor/$id") },
-                            onNewNote = {
-                                notesViewModel.create { id -> navController.navigate("editor/$id") }
+                            onNewNote = { template ->
+                                notesViewModel.create(template) { id -> navController.navigate("editor/$id") }
                             },
                             onOpenSettings = { navController.navigate("settings") },
                             onOpenLibrary = { navController.navigate("library") }
