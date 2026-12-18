@@ -35,10 +35,13 @@ jobs:
       # exists in the SDK repository, which fails the whole job.
       # The project compiles against compileSdk 37 with minor version 2 because current
       # AndroidX metadata requires it; that platform is not on the runner image by default.
-      - name: Install SDK platform and build tools
+      - name: Accept SDK licences and install the platform
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
+          # The runner image ships the SDK but not platform 37.2, and sdkmanager refuses to
+          # install anything until the licences are accepted. The `yes` pipe answers "y" to
+          # every licence prompt: a deliberate blanket acceptance of the Android SDK licences.
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-37.2" "build-tools;36.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
