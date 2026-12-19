@@ -1,6 +1,6 @@
 # Notely
 
-Offline-first notes for Android, with Google Drive sync planned and Gemini actions built in.
+Offline-first notes for Android, with Google Drive sync and Gemini actions built in.
 
 Kotlin, Jetpack Compose, Material 3, single activity, Navigation Compose, MVVM with Hilt, Room as the source of truth, DataStore for settings, WorkManager for the future sync. Package `com.example.notely`, minSdk 26, targetSdk 35.
 
@@ -11,8 +11,13 @@ Kotlin, Jetpack Compose, Material 3, single activity, Navigation Compose, MVVM w
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease      # needs keystore.properties, see below
 ./gradlew lint
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest          # unit tests and the UI tests, 62 in all
 ```
+
+The release build shrinks with R8 by default. On a machine where R8 cannot finish, the local build
+takes `-Pnotely.skipShrink=true`, which turns minification and resource shrinking off for that build
+only. It is a deliberate, visible switch rather than a change to the committed release config, so a
+CI build still produces the shrunk release.
 
 **compileSdk is 37 with compileSdkMinor 2, not 35.** Current AndroidX AAR metadata requires it: hilt-navigation-compose 1.4.0 needs compileSdk 37 and Compose 1.13.1 needs 37.1. minSdk stays 26 and targetSdk stays 35 as specified.
 
@@ -120,11 +125,16 @@ lives in Settings.
 
 | Style | What it draws |
 | --- | --- |
-| Classic | Rounded card filled with the note colour, soft shadow. |
-| Paper | A softer, slightly muted fill on a tighter corner with a faint dot grain drawn in code, so it costs nothing in the APK. |
-| Outline | No fill at all: the colour becomes a 1.5 dp border and the text sits on the page. |
-| Filled | The colour takes the whole card and the text flips to whichever of the two inks contrasts better. |
-| Minimal | No card, no border: just the text on the page background. |
+| Classic | A raised card with a soft shadow, a pale tint of the colour and medium corners. |
+| Paper | Spans both columns of the grid. Square corners, no shadow, a faint dot grain drawn in code, and a thin margin rule down the left like a ruled page. |
+| Outline | No fill at all: a 2 dp border in the note's colour on tight corners, with the text on the page. |
+| Filled | The colour takes the whole tile at full strength, no border and no shadow, large corners, and the text flips to whichever ink contrasts better. |
+| Minimal | No card and no border: the text on the page with a small dot carrying the colour. |
+
+The five differ in shape, not only in paint, so they stay distinguishable at a glance: a pale raised
+card, a full-width sheet of paper, an empty bordered box, a saturated tile and plain text. The notes
+grid honours a per-style span, which is what lets Paper run edge to edge. Each style is drawn in one
+`when` in `ui/screens/NotesListScreen.kt`, so changing one is a one-line adjustment.
 
 Text colour is never left to the theme. `domain/NoteStyle.kt` resolves the ink for every style and
 colour with WCAG relative luminance, and `NoteStyleContrastTest` walks all five styles against all
@@ -139,35 +149,61 @@ intact and reads as Classic.
 
 ## What is in the app today
 
-- Notes list: staggered grid or single list, search across title/body/labels, sort by updated/created/title, per-note menu for pin, archive and trash, large FAB.
+- Notes list: staggered grid or single list, search across title/body/labels with a one-tap clear, sort by updated/created/title, per-note menu for pin, archive and trash, large FAB.
+- Navigation drawer on the notes screen with Notes, Archive (n), Trash (n), Labels (n) and Settings. Each is its own screen: Archive and Trash share one screen with two tabs, each row offering Unarchive, Restore or Delete forever, and the Labels screen lists every label with its note count and filters the list when picked.
+- Trash deletes nothing on its own. There is no timer and no purge: a note leaves the trash when Delete forever is pressed on it, or when Empty trash is pressed for the whole trash after a dialog names how many notes will go. Nothing else removes a note.
+- Notes archived or trashed by an earlier build are listed in those screens and can be restored.
 - Templates: the + button offers a blank note or one of three starters (checklist, meeting note, journal entry), each filled with real headings rather than placeholder text.
 - Google Drive sync, code-complete and switched off until you supply an OAuth client id: sign-in with Credential Manager, one JSON file per note in the private app data folder, incremental pull through the change feed, push of edited notes, last-write-wins with the loser kept as a Conflict copy, tombstones for deletes, a 15 minute background job plus sync after an edit and on opening the app, and named handling for an expired token, revoked access, a changed account, rate limits and partial failures.
 - Editor: title and body, autosave 500 ms after you stop typing plus a save on leaving, undo and redo, word and character counts, pin, move to trash.
 - Per-note look: five styles (Classic, Paper, Outline, Filled, Minimal) beside the 12-colour palette in one sheet, with a default style in Settings for new notes. Each note keeps its own style and colour.
 - Checklists and labels inside the editor.
-- Archive and trash screens with restore, delete forever, and a 30-day purge that runs when the trash is opened.
 - Themes: six presets (Ocean, Sunset, Forest, Grape, Candy, Mono), light/dark/system/AMOLED, dynamic colour on Android 12+, applied instantly and persisted.
 - Poppins typography, bundled as five TTF files, nothing downloaded at runtime.
 - AI actions on the selection (or the whole note): enhance, proofread, professional, casual, shorten, expand, summarize, fix formatting, translate into 13 languages, continue writing, generate title, extract action items. Streaming answer, original-versus-result preview, Replace, Insert below, Copy, Discard, Retry, one-time consent, and explicit errors for a missing key, a rejected key, quota, offline and empty answers. Every prompt lives in `ai/PromptTemplates.kt`.
 - Only INTERNET and ACCESS_NETWORK_STATE are requested by this app's own code. WorkManager adds WAKE_LOCK, RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which its background work requires; USE_BIOMETRIC and USE_FINGERPRINT are explicitly removed at manifest merge because the app never asks for biometrics.
 
+## UI tests
+
+The screens are tested by driving them, not by inspecting their view models. `app/src/test/java/com/example/notely/ui/`
+holds Robolectric tests that render the real composables with a real Room database and the real view
+models; only Drive and Google sign-in are faked, because neither exists on a build machine.
+
+`UiHarness.kt` writes what the test actually rendered to `app/build/ui-screenshots/` as a PNG, so a
+claim about the UI comes with a picture of it. The tests assert on rendered output: text on screen, a
+swatch marked selected, a count in the drawer.
+
+```bash
+./gradlew testDebugUnitTest --tests "com.example.notely.ui.*"
+```
+
+On a small machine run one class at a time; the Robolectric JVM is the largest thing the build starts.
+
+| Test | What it proves |
+| --- | --- |
+| `ScreenRenderTest` | The notes list renders a note that exists in the database. |
+| `NavigationUiTest` | The drawer opens from the notes screen and every destination exists on a fresh install with counts at zero; after an upgrade the counts are right and Archive and Trash hold the notes an older build put there. |
+| `EditorPaletteUiTest` | The pencil opens the sheet; a swatch tap moves the ring and reaches the note; Done commits and the colour survives reopening through a new view model; every style can be picked and sticks. |
+| `ArchiveTrashUiTest` | An archived row from an older build appears and unarchives; a trashed row appears and restores; delete forever waits for the button; a note trashed forty days ago is still there when the trash is opened; Empty trash asks first and Cancel keeps everything. |
+| `StylePreviewTest` | Renders all five styles together in light and dark. |
+
 ## What was run, and what it said
 
 | Check | Result |
 | --- | --- |
-| `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 18,661,844 bytes (17.8 MB), sha256 `2904d0f2078f0d0f37168dc892f7c6aa635e53f27b15d6787eab5ecf52121ae2`. The 2.4 MB over the previous build is WorkManager, Credential Manager and Play Services auth, which sync needs; nothing else grew. |
-| `aapt2 dump badging` on that APK | package `com.example.notely`, label "Notely", versionName 1.0, minSdk 26, targetSdk 35 |
+| `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 18,681,238 bytes (17.8 MB), sha256 `3f4dd45e083855ab2a020114daa29a13f3edc3f1b4ca4b5a6db3fe24cc96cf34`, built from commit `dda7008`. |
+| `aapt2 dump badging` on that APK | package `com.example.notely`, label "Notely", versionCode 6, versionName 0.6, minSdk 26, targetSdk 35 |
 | `aapt2 dump permissions` on that APK | INTERNET and ACCESS_NETWORK_STATE from this app, plus WAKE_LOCK, RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which WorkManager adds for the 15 minute sync, and AndroidX's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. Nothing else, and still no biometrics. |
-| `./gradlew testDebugUnitTest` | **passed**, 48 tests, 0 failures: Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, the template content, the merge rules on their own, and the sync engine end to end against a real Room database and a fake Drive (first sync both ways, no duplicates, both conflict directions, tombstones in both directions, delete-push, the change feed on the second run, one note failing without stopping the rest, a rate-limited run, and an unconfigured build doing nothing) |
-| `./gradlew lintDebug` | **passed**, 0 errors, 13 warnings, none of them suppressed: 5 UseKtx suggestions, 3 NewerVersionAvailable (alpha versions lint suggests but that would not build here), 2 missing monochrome launcher icons, a redundant activity label, targetSdk 35 while the latest is higher, one obsolete SDK check, and one Credential Manager note that was fixed rather than silenced (the sign-in now catches `NoCredentialException` and the cancellation separately). |
-| `./gradlew assembleRelease` (R8) | **not run here**. R8 needs more memory than this 2 GB build machine has; the signing procedure above is the documented path. |
+| `./gradlew testDebugUnitTest` | **passed**, 62 tests, 0 failures: 48 unit tests plus 14 UI tests that render and drive the real screens (see above). The unit tests cover Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, the template content, the merge rules on their own, and the sync engine end to end against a real Room database and a fake Drive (first sync both ways, no duplicates, both conflict directions, tombstones in both directions, delete-push, the change feed on the second run, one note failing without stopping the rest, a rate-limited run, and an unconfigured build doing nothing) |
+| `./gradlew lintDebug` | **passed**, 0 errors, 13 warnings, none of them suppressed: 5 UseKtx suggestions, 3 NewerVersionAvailable (alpha versions lint suggests but would not build here), 2 missing monochrome launcher icons, a redundant activity label, targetSdk 35 while the latest is higher, and one obsolete SDK check. |
+| `./gradlew assembleRelease -Pnotely.skipShrink=true` | **passed**, signed with the release key. `app/build/outputs/apk/release/app-release.apk`, 13,626,452 bytes, sha256 `f0dee2443a246d957807049468e9086a58721aae8b6afb464db3a853a57b306a`, certificate SHA-1 `02:FE:38:19:94:11:3A:16:8D:65:22:E0:4D:66:9F:80:61:60:92:AD`. Not minified: R8 does not finish on this 2 GB machine, so this APK is built with shrinking off. The committed config keeps shrinking on. |
 
-Not run on a phone: nothing in this project has been installed or launched on a device.
+Installed on a phone: 0.5 was installed and tested by hand, which is where the missing Archive and Trash screens came from. 0.6 has not been run on a device yet.
 
 ## Not done yet
 
 - Unit tests for the sync conflict logic and AI response parsing (milestone 5).
-- A signed release APK: R8 needs more memory than the 2 GB build machine has, so the release path is documented above rather than produced here.
+- A minified release APK: R8 needs more memory than the 2 GB build machine has. The release APK built here is signed but unshrunk; CI produces the shrunk one.
 
 ## Layout
 
