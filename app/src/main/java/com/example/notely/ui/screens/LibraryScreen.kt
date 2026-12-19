@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -25,9 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,13 +48,14 @@ import java.util.Locale
 fun LibraryScreen(
     viewModel: NotesViewModel,
     onBack: () -> Unit,
-    onOpenNote: (String) -> Unit
+    onOpenNote: (String) -> Unit,
+    initialTab: Int = 0
 ) {
     val archived by viewModel.archived.collectAsStateWithLifecycle()
     val trash by viewModel.trash.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(initialTab) }
+    var askToEmptyTrash by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { viewModel.purgeOldTrash() }
 
     Scaffold(
         topBar = {
@@ -62,6 +64,13 @@ fun LibraryScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (tab == 1 && trash.isNotEmpty()) {
+                        TextButton(onClick = { askToEmptyTrash = true }) {
+                            Text("Empty trash")
+                        }
                     }
                 }
             )
@@ -87,7 +96,7 @@ fun LibraryScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = if (tab == 0) "Nothing archived." else "Trash is empty. Deleted notes stay here for 30 days.",
+                        text = if (tab == 0) "Nothing archived." else "Trash is empty.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -109,6 +118,30 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (askToEmptyTrash) {
+        AlertDialog(
+            onDismissRequest = { askToEmptyTrash = false },
+            title = { Text("Empty the trash?") },
+            text = {
+                Text(
+                    "This deletes " + trash.size + " note" + (if (trash.size == 1) "" else "s") +
+                        " for good. It cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        askToEmptyTrash = false
+                        viewModel.emptyTrash(trash)
+                    }
+                ) { Text("Delete for good") }
+            },
+            dismissButton = {
+                TextButton(onClick = { askToEmptyTrash = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

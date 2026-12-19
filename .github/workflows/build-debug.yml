@@ -56,10 +56,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest -Dorg.gradle.jvmargs=-Xmx2048m
+        run: ./gradlew --no-daemon testDebugUnitTest -PversionCodeOverride=${{ github.run_number }} -PversionNameOverride=0.${{ github.run_number }} -Dorg.gradle.jvmargs=-Xmx2048m
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon assembleDebug -Dorg.gradle.jvmargs=-Xmx2048m
+        run: ./gradlew --no-daemon assembleDebug -PversionCodeOverride=${{ github.run_number }} -PversionNameOverride=0.${{ github.run_number }} -Dorg.gradle.jvmargs=-Xmx2048m
 
       - name: Name the APK
         run: |

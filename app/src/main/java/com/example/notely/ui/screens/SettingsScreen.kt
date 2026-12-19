@@ -252,7 +252,7 @@ fun SettingsScreen(
 
             HorizontalDivider()
             Text(
-                "Notely 1.0. Offline notes. No analytics, no tracking.",
+                "Notely " + com.example.notely.BuildConfig.VERSION_NAME + ". Offline notes. No analytics, no tracking.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

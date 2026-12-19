@@ -5,11 +5,11 @@ package com.example.notely.domain
  * new styles must be appended, never inserted.
  */
 enum class NoteStyle(val label: String, val blurb: String) {
-    CLASSIC("Classic", "Rounded card with a soft tint"),
-    PAPER("Paper", "Softer edge with a faint grain"),
+    CLASSIC("Classic", "Raised card with a soft shadow"),
+    PAPER("Paper", "Full width sheet with a margin rule"),
     OUTLINE("Outline", "Border only, no fill"),
-    FILLED("Filled", "Colour takes the whole card"),
-    MINIMAL("Minimal", "Just the text on the page");
+    FILLED("Filled", "Colour fills the whole tile"),
+    MINIMAL("Minimal", "Text on the page, colour dot");
 
     companion object {
         fun fromIndex(index: Int): NoteStyle = entries.getOrElse(index) { CLASSIC }
@@ -45,13 +45,15 @@ object NoteAppearance {
         val base = if (dark) color.dark else color.light
         return when (style) {
             NoteStyle.CLASSIC -> {
-                val ink = readableOn(base)
-                NoteSurface(fill = base, border = null, title = ink, body = ink, meta = ink)
+                // A soft tint of the colour on a raised card, so Classic never competes with Filled.
+                val fill = blend(base, page, 0.35)
+                val ink = readableOn(fill)
+                NoteSurface(fill = fill, border = null, title = ink, body = ink, meta = ink)
             }
 
             NoteStyle.PAPER -> {
-                // A shade softer than the flat card, so the grain has something quiet to sit on.
-                val fill = blend(base, page, 0.12)
+                // Pale, like a sheet of paper, so the ruled margin and the shape do the talking.
+                val fill = blend(base, page, 0.55)
                 val ink = readableOn(fill)
                 NoteSurface(fill = fill, border = null, title = ink, body = ink, meta = ink)
             }

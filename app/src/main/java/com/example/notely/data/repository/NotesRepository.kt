@@ -34,6 +34,17 @@ class NotesRepository @Inject constructor(
 
     fun observeNote(id: String): Flow<Note?> = dao.observeById(id).map { it?.toDomain(json) }
 
+    /** Every label in use on a live note, with how many notes carry it, busiest first. */
+    fun observeLabels(): Flow<List<Pair<String, Int>>> = dao.observeLabelRows().map { rows ->
+        rows.flatMap { it.split(",") }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .groupingBy { it }
+            .eachCount()
+            .toList()
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase() })
+    }
+
     fun search(query: String): Flow<List<Note>> =
         dao.search(query).map { list -> list.map { it.toDomain(json) } }
 
@@ -109,13 +120,6 @@ class NotesRepository @Inject constructor(
     }
 
     suspend fun deleteForever(id: String) = dao.deleteById(id)
-
-    suspend fun purgeOldTrash(days: Int = 30): Int {
-        val cutoff = System.currentTimeMillis() - days.toLong() * 24 * 60 * 60 * 1000
-        val expired = dao.getTrashedOlderThan(cutoff)
-        dao.purgeTrashedOlderThan(cutoff)
-        return expired.size
-    }
 
     suspend fun pendingSync(): List<Note> = dao.getPendingSync().map { it.toDomain(json) }
 

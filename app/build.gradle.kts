@@ -30,8 +30,9 @@ android {
         applicationId = "com.example.notely"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes the run number so the version inside the APK matches the release tag.
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 6
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
         buildConfigField("String", "DRIVE_APP_DATA_SCOPE", "\"https://www.googleapis.com/auth/drive.appdata\"")
@@ -59,8 +60,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // R8 cannot finish on this 2 GB machine; the local release APK is built unshrunk.
+            // The committed default keeps both on, so CI still produces a shrunk release.
+            val skipShrink = (findProperty("notely.skipShrink") as String?) == "true"
+            isMinifyEnabled = !skipShrink
+            isShrinkResources = !skipShrink
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
@@ -87,7 +91,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
         unitTests.all {
-            it.maxHeapSize = "640m"
+            it.maxHeapSize = "1200m"
             it.maxParallelForks = 1
             it.systemProperty("robolectric.logging.enabled", "false")
         }
@@ -111,6 +115,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     implementation(libs.androidx.navigation.compose)
 
@@ -149,5 +154,6 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.room.testing)
 }

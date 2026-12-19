@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -29,6 +30,12 @@ class NotesViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
+
+    /** The search box and the Labels screen both drive this, so the two can never disagree. */
+    val queryText: StateFlow<String> = query.asStateFlow()
+
+    val labels: StateFlow<List<Pair<String, Int>>> = repository.observeLabels()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -48,7 +55,6 @@ class NotesViewModel @Inject constructor(
     fun setQuery(value: String) {
         query.value = value
     }
-
     /**
      * Runs when the notes screen comes up: a sync if the account is signed in, otherwise just a
      * refresh of what the UI shows. A signed-out or unconfigured build does nothing at all.
@@ -75,8 +81,12 @@ class NotesViewModel @Inject constructor(
 
     fun deleteForever(note: Note) = viewModelScope.launch { repository.deleteForever(note.id) }
 
+    /** Clearing the trash is something he does on purpose, from the trash screen, after being asked. */
+    fun emptyTrash(notes: List<Note>) = viewModelScope.launch {
+        notes.forEach { repository.deleteForever(it.id) }
+    }
+
     /** The 30-day purge, run whenever the trash is opened. */
-    fun purgeOldTrash() = viewModelScope.launch { repository.purgeOldTrash() }
 
     /** Creates a note from a template and hands its id back so the screen can open it. */
     fun create(template: NoteTemplate = NoteTemplate.BLANK, onCreated: (String) -> Unit) =

@@ -2,8 +2,8 @@ package com.example.notely.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,14 +12,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
@@ -57,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.domain.Note
+import com.example.notely.ui.theme.LocalIsDarkTheme
 import com.example.notely.domain.NoteAppearance
 import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyle
@@ -73,11 +78,11 @@ fun NotesListScreen(
     onOpenNote: (String) -> Unit,
     onNewNote: (NoteTemplate) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenLibrary: () -> Unit
+    onOpenMenu: () -> Unit
 ) {
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
+    val query by viewModel.queryText.collectAsStateWithLifecycle()
     var sortOpen by remember { mutableStateOf(false) }
     var newNoteSheet by remember { mutableStateOf(false) }
 
@@ -90,6 +95,11 @@ fun NotesListScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onOpenMenu) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Open menu")
+                    }
                 },
                 actions = {
                     TextButton(onClick = { sortOpen = true }) {
@@ -106,12 +116,9 @@ fun NotesListScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onOpenLibrary) {
-                        Icon(Icons.Filled.List, contentDescription = "Archive and trash")
-                    }
                     IconButton(onClick = { viewModel.toggleGridView() }) {
                         Icon(
-                            Icons.Filled.Menu,
+                            Icons.Filled.List,
                             contentDescription = if (settings.gridView) "Switch to list" else "Switch to grid"
                         )
                     }
@@ -137,11 +144,15 @@ fun NotesListScreen(
         ) {
             OutlinedTextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                    viewModel.setQuery(it)
-                },
+                onValueChange = { viewModel.setQuery(it) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotBlank()) {
+                        IconButton(onClick = { viewModel.setQuery("") }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
                 placeholder = { Text("Search notes") },
                 singleLine = true,
                 shape = RoundedCornerShape(20.dp),
@@ -162,12 +173,21 @@ fun NotesListScreen(
             } else if (settings.gridView) {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
+                    // Room at the bottom so the floating button never sits on top of a note.
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp,
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(notes, key = { it.id }) { note ->
+                    items(
+                        items = notes,
+                        key = { it.id },
+                        span = { note ->
+                            // Paper reads as a sheet of paper, so it takes the whole width.
+                            if (note.style == NoteStyle.PAPER) StaggeredGridItemSpan.FullLine
+                            else StaggeredGridItemSpan.SingleLane
+                        }
+                    ) { note ->
                         NoteCard(
                             note = note,
                             onOpen = { onOpenNote(note.id) },
@@ -179,7 +199,7 @@ fun NotesListScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -242,18 +262,22 @@ private fun NoteCard(
     onArchive: () -> Unit,
     onTrash: () -> Unit
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDarkTheme.current
     val look = NoteAppearance.surface(note.style, note.color, dark)
     var menuOpen by remember { mutableStateOf(false) }
 
-    val shape = when (note.style) {
-        NoteStyle.CLASSIC, NoteStyle.FILLED -> RoundedCornerShape(24.dp)
-        NoteStyle.PAPER -> RoundedCornerShape(14.dp)
-        NoteStyle.OUTLINE -> RoundedCornerShape(20.dp)
-        NoteStyle.MINIMAL -> RoundedCornerShape(0.dp)
-    }
     val body: @Composable () -> Unit = {
-        Column(Modifier.padding(if (note.style == NoteStyle.MINIMAL) 6.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Paper keeps its text clear of the ruled margin line; Minimal needs almost no inset.
+        val inset = when (note.style) {
+            NoteStyle.MINIMAL -> 6.dp
+            NoteStyle.PAPER -> 16.dp
+            else -> 16.dp
+        }
+        val startInset = if (note.style == NoteStyle.PAPER) 34.dp else inset
+        Column(
+            Modifier.padding(start = startInset, top = inset, end = inset, bottom = inset),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = note.title.ifBlank { "Untitled" },
@@ -326,45 +350,97 @@ private fun NoteCard(
     }
 
     when (note.style) {
-        // No card at all: the text sits straight on the page.
+        // No card at all: the text sits on the page, with a small dot carrying the colour.
         NoteStyle.MINIMAL -> Box(
             Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onOpen)
-        ) { body() }
+        ) {
+            Row(Modifier.padding(vertical = 6.dp)) {
+                ColourDot(
+                    colour = Color(
+                        NoteAppearance.blend(
+                            if (dark) note.color.dark else note.color.light,
+                            look.title,
+                            0.2
+                        )
+                    ),
+                    dark = dark
+                )
+                Box(Modifier.weight(1f)) { body() }
+            }
+        }
 
+        // Border only, in the note's own colour, on tight corners.
         NoteStyle.OUTLINE -> Surface(
             onClick = onOpen,
-            shape = shape,
+            shape = RoundedCornerShape(8.dp),
             color = Color.Transparent,
-            border = BorderStroke(1.5.dp, Color(look.border ?: look.body)),
+            border = BorderStroke(2.dp, Color(look.border ?: look.body)),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) { body() }
 
+        // Square, flat, full width, with a margin line down the left like a ruled page.
         NoteStyle.PAPER -> Surface(
             onClick = onOpen,
-            shape = shape,
+            shape = RoundedCornerShape(0.dp),
             color = Color(look.fill ?: NoteAppearance.page(dark)),
             tonalElevation = 0.dp,
-            shadowElevation = 1.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(
-                Modifier.paperGrain(Color(look.title))
+                Modifier
+                    .paperGrain(Color(look.title))
+                    .paperMarginLine(Color(look.meta))
             ) { body() }
         }
 
-        NoteStyle.CLASSIC, NoteStyle.FILLED -> Surface(
+        // The colour takes the whole tile and the text has flipped for contrast.
+        NoteStyle.FILLED -> Surface(
             onClick = onOpen,
-            shape = shape,
+            shape = RoundedCornerShape(28.dp),
+            color = Color(look.fill ?: NoteAppearance.page(dark)),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) { body() }
+
+        // The original raised card: a pale tint, medium corners and a real shadow.
+        NoteStyle.CLASSIC -> Surface(
+            onClick = onOpen,
+            shape = RoundedCornerShape(16.dp),
             color = Color(look.fill ?: NoteAppearance.page(dark)),
             tonalElevation = 2.dp,
-            shadowElevation = 2.dp,
+            shadowElevation = 3.dp,
             modifier = Modifier.fillMaxWidth()
         ) { body() }
     }
+}
+
+/** The colour marker Minimal uses instead of a card. */
+@Composable
+private fun ColourDot(colour: Color, dark: Boolean) {
+    Box(
+        Modifier
+            .padding(start = 4.dp, end = 10.dp, top = 6.dp)
+            .size(16.dp)
+            .background(colour, CircleShape)
+            .border(1.dp, if (dark) Color(0x33FFFFFF) else Color(0x22000000), CircleShape)
+    )
+}
+
+/** The ruled margin of Paper: one thin vertical line, inset from the left edge. */
+private fun Modifier.paperMarginLine(ink: Color): Modifier = drawBehind {
+    val x = 22.dp.toPx()
+    drawLine(
+        color = ink.copy(alpha = 0.35f),
+        start = Offset(x, 0f),
+        end = Offset(x, size.height),
+        strokeWidth = 1.dp.toPx()
+    )
 }
 
 /**

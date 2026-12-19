@@ -8,11 +8,19 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.ThemeMode
 import com.example.notely.domain.ThemePreset
+
+/**
+ * Whether the app is drawing its dark palette right now. The screens use this rather than
+ * isSystemInDarkTheme(), because the mode can be Dark or Amoled while the phone is in light mode.
+ */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 private data class Palette(val primary: Long, val secondary: Long, val tertiary: Long)
 
@@ -59,11 +67,13 @@ fun NotelyTheme(settings: AppSettings, content: @Composable () -> Unit) {
         )
     }
 
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = NotelyTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalIsDarkTheme provides dark) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = NotelyTypography,
+            content = content
+        )
+    }
 }
 
 private fun Color.lightenForDark(): Color = Color(

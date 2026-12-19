@@ -43,6 +43,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes")
     suspend fun getAll(): List<NoteEntity>
 
+    @Query("SELECT labels FROM notes WHERE trashed = 0 AND archived = 0")
+    fun observeLabelRows(): Flow<List<String>>
+
     @Query("SELECT * FROM notes WHERE trashed = 1 AND deletedAt IS NOT NULL AND deletedAt < :cutoff")
     suspend fun getTrashedOlderThan(cutoff: Long): List<NoteEntity>
 

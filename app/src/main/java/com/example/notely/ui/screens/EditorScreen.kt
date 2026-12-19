@@ -1,9 +1,9 @@
 package com.example.notely.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -61,6 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -70,9 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
+import com.example.notely.domain.Note
 import com.example.notely.domain.NoteAppearance
 import com.example.notely.domain.NoteColor
 import com.example.notely.domain.NoteStyle
+import com.example.notely.ui.theme.LocalIsDarkTheme
 import com.example.notely.vm.AiUi
 import com.example.notely.vm.EditorViewModel
 
@@ -95,7 +101,7 @@ fun EditorScreen(
     var colorSheet by remember { mutableStateOf(false) }
     var newItem by remember { mutableStateOf("") }
     var newLabel by remember { mutableStateOf("") }
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDarkTheme.current
     val surface = NoteAppearance.surface(state.style, state.color, dark)
     val scroll = rememberScrollState()
 
@@ -294,7 +300,12 @@ fun EditorScreen(
             onDismissRequest = { colorSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
                 Text("Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NoteStyle.entries.forEach { style ->
@@ -312,12 +323,21 @@ fun EditorScreen(
                 )
                 HorizontalDivider()
                 Text("Colour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.fillMaxWidth()) {
-                    items(NoteColor.entries) { color ->
+                // A plain wrapping row rather than a lazy grid: a lazy grid inside a bottom sheet has
+                // no height to measure against and came out invisible on a real phone.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    NoteColor.entries.forEach { color ->
                         Box(
                             modifier = Modifier
-                                .padding(10.dp)
                                 .size(56.dp)
+                                .semantics {
+                                    contentDescription = "Colour ${color.label}"
+                                    selected = color == state.color
+                                }
                                 .background(Color(if (dark) color.dark else color.light), CircleShape)
                                 .border(
                                     width = if (color == state.color) 3.dp else 1.dp,
@@ -329,12 +349,43 @@ fun EditorScreen(
                         )
                     }
                 }
+                HorizontalDivider()
+                // A live preview, because the note behind the sheet is dimmed by the scrim and a pick
+                // there is invisible until the sheet closes.
+                Text("Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                val preview = NoteAppearance.surface(state.style, state.color, dark)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(preview.fill ?: NoteAppearance.page(dark)),
+                    border = preview.border?.let { BorderStroke(1.5.dp, Color(it)) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "This is how the note will look",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(preview.title)
+                        )
+                        Text(
+                            state.style.label + " · " + state.color.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(preview.body)
+                        )
+                    }
+                }
                 Text(
                     text = "Text stays readable on every style and colour, in light and dark.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = { colorSheet = false }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        viewModel.saveNow()
+                        colorSheet = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text("Done")
                 }
             }
