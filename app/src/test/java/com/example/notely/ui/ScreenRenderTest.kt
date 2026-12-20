@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.test.onNodeWithContentDescription
 
 /** Proves the UI harness itself works before anything is asserted with it. */
 @RunWith(RobolectricTestRunner::class)
@@ -53,10 +54,11 @@ class ScreenRenderTest {
             }
         }
 
+        // A card is one accessibility node: its title lives in the content description.
         compose.waitUntil(5_000) {
-            compose.countWithText("Test note one") > 0
+            compose.countWithDescription("Test note one") > 0
         }
-        compose.onNodeWithText("Test note one").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Test note one", substring = true).assertIsDisplayed()
         compose.saveScreenshot("01-notes-list")
     }
 }
