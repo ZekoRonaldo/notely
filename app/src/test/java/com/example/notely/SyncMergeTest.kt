@@ -2,7 +2,6 @@ package com.example.notely
 
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import com.example.notely.sync.MergeAction
 import com.example.notely.sync.MergeEngine
@@ -29,7 +28,7 @@ class SyncMergeTest {
         title = title,
         body = body,
         checklist = emptyList(),
-        color = NoteColor.DEFAULT,
+        color = 0,
         labels = emptyList(),
         pinned = false,
         archived = false,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -119,4 +120,48 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
         styleId = tokens.id,
         meta = meta
     )
+}
+
+/** Every one of the thirteen, card and editor top, for the settings screen's style browser. */
+@Composable
+fun StyleGalleryAll(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        items(StyleCatalog.all, key = { it.id }) { tokens ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = tokens.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NoteCard(
+                    data = sampleFor(tokens),
+                    callbacks = NoteCardCallbacks(onClick = {}, onLongClick = {})
+                )
+                EditorPreview(tokens = tokens, data = sampleFor(tokens), height = 220.dp)
+            }
+        }
+    }
+}
+
+/** The full-screen style browser Settings opens. Not a navigation route: a surface on top. */
+@Composable
+fun CardStyleScreen(onClose: () -> Unit) {
+    androidx.compose.material3.Scaffold(
+        topBar = {
+            androidx.compose.material3.TopAppBar(
+                title = { Text("Note styles", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    androidx.compose.material3.TextButton(onClick = onClose) {
+                        Text("Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) { StyleGalleryAll() }
+    }
 }

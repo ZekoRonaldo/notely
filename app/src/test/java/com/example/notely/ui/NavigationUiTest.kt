@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import com.example.notely.ui.NotelyApp
 import kotlinx.coroutines.runBlocking
@@ -106,7 +105,7 @@ class NavigationUiTest {
                 title = "Archived last night",
                 body = "archived before this build",
                 checklist = emptyList(),
-                color = NoteColor.SKY,
+                color = 0,
                 labels = emptyList(),
                 pinned = false,
                 archived = true,
@@ -125,7 +124,7 @@ class NavigationUiTest {
                 title = "Thrown away last night",
                 body = "trashed before this build",
                 checklist = emptyList(),
-                color = NoteColor.CORAL,
+                color = 0,
                 labels = emptyList(),
                 pinned = false,
                 archived = false,

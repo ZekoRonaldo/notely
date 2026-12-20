@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [NoteEntity::class], version = 3, exportSchema = true)
+@Database(entities = [NoteEntity::class], version = 4, exportSchema = true)
 abstract class NotelyDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
 
@@ -25,7 +25,7 @@ abstract class NotelyDatabase : RoomDatabase() {
 
         /**
          * Schema 2 adds the per-note style. Existing notes keep their look, so the column
-         * defaults to 0, which is [com.example.notely.domain.NoteStyle.CLASSIC].
+         * defaults to 0, which was the old Classic style and is now read as "no style of its own".
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -33,7 +33,28 @@ abstract class NotelyDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Schema 4 adds `styleMeta` for the extra fields a few of the thirteen styles print, and
+         * clears any card style id that is not one of the thirteen. A note written by the previous
+         * build therefore keeps its title, body, checklist, labels and dates, loses only the id of
+         * a style that no longer exists, and resolves through the automatic mapping instead.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN styleMeta TEXT DEFAULT NULL")
+                db.execSQL(
+                    "UPDATE notes SET cardStyle = NULL WHERE cardStyle IS NOT NULL AND cardStyle NOT IN (" +
+                        "?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    arrayOf<Any>(
+                        "frosted_glass", "glass_dawn", "glass_voice", "editorial_magazine",
+                        "book_review", "aurora_dark", "aurora_ring", "dream_journal", "habit_streak",
+                        "terminal", "logcat", "ticket", "boarding_pass"
+                    )
+                )
+            }
+        }
+
         /** Every migration in order, for the builder and for the tests. */
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

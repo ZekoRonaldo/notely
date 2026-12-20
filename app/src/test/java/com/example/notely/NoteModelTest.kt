@@ -2,7 +2,6 @@ package com.example.notely
 
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +19,7 @@ class NoteModelTest {
         title = title,
         body = body,
         checklist = checklist,
-        color = NoteColor.DEFAULT,
+        color = 0,
         labels = emptyList(),
         pinned = false,
         archived = false,

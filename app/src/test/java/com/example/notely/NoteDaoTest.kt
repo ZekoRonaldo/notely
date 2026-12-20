@@ -7,7 +7,6 @@ import com.example.notely.data.local.NoteEntity
 import com.example.notely.data.local.NotelyDatabase
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -59,7 +58,7 @@ class NoteDaoTest {
             title = title,
             body = body,
             checklist = checklist,
-            color = NoteColor.SKY,
+            color = 0,
             labels = labels,
             pinned = pinned,
             archived = archived,
@@ -143,6 +142,6 @@ class NoteDaoTest {
         val stored = dao.getById("c")!!.toDomain(json)
         assertEquals(checklist, stored.checklist)
         assertEquals(listOf("home", "errands"), stored.labels)
-        assertEquals(NoteColor.SKY, stored.color)
+        assertEquals(0, stored.color)
     }
 }

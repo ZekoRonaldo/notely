@@ -75,11 +75,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteAppearance
 import com.example.notely.ui.editor.editorFrame
 import com.example.notely.ui.editor.readableInk
-import com.example.notely.domain.NoteColor
-import com.example.notely.domain.NoteStyle
 import com.example.notely.ui.theme.LocalIsDarkTheme
 import com.example.notely.vm.AiUi
 import com.example.notely.vm.EditorViewModel
@@ -100,17 +97,12 @@ fun EditorScreen(
             bodyValue = bodyValue.copy(text = state.body, selection = TextRange(state.body.length))
         }
     }
-    var colorSheet by remember { mutableStateOf(false) }
+    var styleSheet by remember { mutableStateOf(false) }
     var newItem by remember { mutableStateOf("") }
     var newLabel by remember { mutableStateOf("") }
-    val dark = LocalIsDarkTheme.current
-    // The editor wears the note's card style: same paper, same ink, same typeface.
-    val skin = com.example.notely.ui.editor.editorSkinFor(
-        styleId = state.cardStyle,
-        color = Color(if (dark) state.color.dark else state.color.light),
-        dark = dark,
-        noteId = state.id
-    )
+    // The editor wears the note's style: same paper, same ink, same typeface, same header.
+    val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
+    val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
     val scroll = rememberScrollState()
 
     DisposableEffect(Unit) {
@@ -150,8 +142,8 @@ fun EditorScreen(
                     TextButton(onClick = { viewModel.openAi() }, colors = barButton) {
                         Text("AI")
                     }
-                    IconButton(onClick = { colorSheet = true }) {
-                        Icon(Icons.Filled.Create, contentDescription = "Note colour")
+                    IconButton(onClick = { styleSheet = true }) {
+                        Icon(Icons.Filled.Create, contentDescription = "Note style")
                     }
                     IconButton(onClick = { viewModel.togglePin() }) {
                         Icon(
@@ -190,14 +182,42 @@ fun EditorScreen(
             }
         }
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .editorFrame(skin)
-                .verticalScroll(scroll)
-                .padding(horizontal = 16.dp)
-        ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            // The card's own decoration, enlarged and fixed behind the scrolling content: it does
+            // not move or resize when the keyboard opens.
+            com.example.notely.ui.styles.StyleBackdrop(
+                tokens = tokens,
+                scale = com.example.notely.ui.styles.BackdropScale,
+                modifier = Modifier.fillMaxSize()
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 16.dp)
+            ) {
+            com.example.notely.ui.editor.EditorHeader(
+                tokens = tokens,
+                data = com.example.notely.ui.styles.NoteCardData(
+                    id = state.id,
+                    title = state.title,
+                    body = state.body,
+                    category = state.labels.firstOrNull(),
+                    tags = state.labels,
+                    updatedAt = System.currentTimeMillis(),
+                    pinned = state.pinned,
+                    locked = false,
+                    checklistDone = state.checklist.count { it.checked },
+                    checklistTotal = state.checklist.size,
+                    hasAttachment = false,
+                    wordCount = state.wordCount,
+                    dayOfMonth = 1,
+                    position = 0,
+                    styleId = tokens.id
+                )
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
@@ -370,94 +390,39 @@ fun EditorScreen(
             }
 
             Box(Modifier.size(24.dp))
+            }
         }
     }
 
-    if (colorSheet) {
+    if (styleSheet) {
         ModalBottomSheet(
-            onDismissRequest = { colorSheet = false },
+            onDismissRequest = { styleSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            Column(
-                Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "The card style is chosen from the note's own menu on the list, " +
-                        "where you can see all twelve drawn with this note's text.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider()
-                Text("Colour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                // A plain wrapping row rather than a lazy grid: a lazy grid inside a bottom sheet has
-                // no height to measure against and came out invisible on a real phone.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    NoteColor.entries.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .semantics {
-                                    contentDescription = "Colour ${color.label}"
-                                    selected = color == state.color
-                                }
-                                .background(Color(if (dark) color.dark else color.light), CircleShape)
-                                .border(
-                                    width = if (color == state.color) 3.dp else 1.dp,
-                                    color = if (color == state.color) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant,
-                                    shape = CircleShape
-                                )
-                                .clickable { viewModel.setColor(color) }
-                        )
-                    }
+            com.example.notely.ui.screens.CardStylePickerSheet(
+                note = com.example.notely.ui.styles.NoteCardData(
+                    id = state.id,
+                    title = state.title,
+                    body = state.body.ifBlank { state.checklist.joinToString(" ") { it.text } },
+                    category = state.labels.firstOrNull(),
+                    tags = state.labels,
+                    updatedAt = System.currentTimeMillis(),
+                    pinned = state.pinned,
+                    locked = false,
+                    checklistDone = state.checklist.count { it.checked },
+                    checklistTotal = state.checklist.size,
+                    hasAttachment = false,
+                    wordCount = state.wordCount,
+                    dayOfMonth = 1,
+                    position = 0,
+                    styleId = tokens.id
+                ),
+                chosen = state.cardStyle,
+                onPick = { picked ->
+                    styleSheet = false
+                    viewModel.setCardStyle(picked)
                 }
-                HorizontalDivider()
-                // A live preview, because the note behind the sheet is dimmed by the scrim and a pick
-                // there is invisible until the sheet closes.
-                Text("Preview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                val preview = NoteAppearance.surface(state.style, state.color, dark)
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(preview.fill ?: NoteAppearance.page(dark)),
-                    border = preview.border?.let { BorderStroke(1.5.dp, Color(it)) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            "This is how the note will look",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(preview.title)
-                        )
-                        Text(
-                            state.style.label + " · " + state.color.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(preview.body)
-                        )
-                    }
-                }
-                Text(
-                    text = "Text stays readable on every style and colour, in light and dark.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = skin.metaInk
-                )
-                Button(
-                    onClick = {
-                        viewModel.saveNow()
-                        colorSheet = false
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Done")
-                }
-            }
+            )
         }
     }
 

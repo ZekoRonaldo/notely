@@ -22,35 +22,22 @@ enum class NoteSort(val label: String) {
     TITLE("Title")
 }
 
-/** The palette a note card can use. The ordinal is what is stored in the database. */
-enum class NoteColor(val label: String, val light: Long, val dark: Long) {
-    DEFAULT("Default", 0xFFFFFBFE, 0xFF1C1B1F),
-    CORAL("Coral", 0xFFFFD9D2, 0xFF4A2620),
-    APRICOT("Apricot", 0xFFFFE3C4, 0xFF4A3418),
-    LEMON("Lemon", 0xFFFFF4C2, 0xFF4A4016),
-    SAGE("Sage", 0xFFDFF0D8, 0xFF24391F),
-    MINT("Mint", 0xFFD3F2E7, 0xFF13332A),
-    SKY("Sky", 0xFFD6E9FF, 0xFF132A44),
-    PERIWINKLE("Periwinkle", 0xFFE0E0FF, 0xFF232348),
-    LAVENDER("Lavender", 0xFFEEDDFF, 0xFF2F1B44),
-    ROSE("Rose", 0xFFFFDCEB, 0xFF47182C),
-    SAND("Sand", 0xFFF0E6D8, 0xFF3A2F22),
-    SLATE("Slate", 0xFFE1E6EA, 0xFF232A2F);
-
-    companion object {
-        fun fromIndex(index: Int): NoteColor = entries.getOrElse(index) { DEFAULT }
-    }
-}
-
 data class Note(
     val id: String,
     val title: String,
     val body: String,
     val checklist: List<ChecklistItem>,
-    val color: NoteColor,
-    val style: NoteStyle = NoteStyle.CLASSIC,
-    /** Card style chosen by hand, or null when the app decides. */
+    /**
+     * The old palette ordinal and the old style ordinal. Nothing draws with them any more; they are
+     * carried so that a note written by an older build keeps its values through a save and through
+     * sync instead of being silently rewritten.
+     */
+    val color: Int = 0,
+    val style: Int = 0,
+    /** One of the thirteen style ids, or null when the app chooses. */
     val cardStyle: String? = null,
+    /** JSON for the few extra fields a style prints: a book's author, a route, a sleep time. */
+    val styleMeta: String? = null,
     val labels: List<String>,
     val pinned: Boolean,
     val archived: Boolean,

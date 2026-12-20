@@ -9,9 +9,7 @@ import com.example.notely.BuildConfig
 import com.example.notely.data.settings.SettingsRepository
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.NoteSort
-import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
-import com.example.notely.domain.ThemePreset
 import com.example.notely.sync.SyncManager
 import com.example.notely.sync.auth.GoogleAuthManager
 import com.example.notely.sync.auth.SignInResult
@@ -32,11 +30,11 @@ class SettingsViewModel @Inject constructor(
     private val googleAuth: GoogleAuthManager
 ) : ViewModel() {
 
-    fun setCardStyleMode(mode: com.example.notely.domain.CardStyleMode) =
-        viewModelScope.launch { settingsRepository.setCardStyleMode(mode) }
+    fun setStyleMode(mode: com.example.notely.domain.StyleMode) =
+        viewModelScope.launch { settingsRepository.setStyleMode(mode) }
 
-    fun setSingleCardStyle(style: com.example.notely.domain.CardStyleId) =
-        viewModelScope.launch { settingsRepository.setSingleCardStyle(style) }
+    fun setSingleStyle(style: com.example.notely.domain.NoteStyleId) =
+        viewModelScope.launch { settingsRepository.setSingleStyle(style) }
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -84,12 +82,10 @@ class SettingsViewModel @Inject constructor(
     fun signOut() = viewModelScope.launch { syncManager.onSignedOut() }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
-    fun setPreset(preset: ThemePreset) = viewModelScope.launch { settingsRepository.setPreset(preset) }
-    fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     fun setTextScale(scale: Float) = viewModelScope.launch { settingsRepository.setTextScale(scale) }
-    fun setGridView(grid: Boolean) = viewModelScope.launch { settingsRepository.setGridView(grid) }
+    fun setLayout(layout: com.example.notely.domain.ListLayout) =
+        viewModelScope.launch { settingsRepository.setLayout(layout) }
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
-    fun setDefaultStyle(style: NoteStyle) = viewModelScope.launch { settingsRepository.setDefaultStyle(style) }
     fun setModel(model: String) = viewModelScope.launch { settingsRepository.setGeminiModel(model) }
 
     fun saveGeminiKey(key: String) {

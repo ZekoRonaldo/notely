@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import com.example.notely.ui.screens.LibraryScreen
 import com.example.notely.ui.theme.NotelyTheme
@@ -57,7 +56,7 @@ class ArchiveTrashUiTest {
                 title = title,
                 body = "archived before this build",
                 checklist = emptyList(),
-                color = NoteColor.SKY,
+                color = 0,
                 labels = emptyList(),
                 pinned = false,
                 archived = true,

@@ -4,9 +4,7 @@ import com.example.notely.data.local.NoteDao
 import com.example.notely.data.local.NoteEntity
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.NoteSort
-import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.SyncState
 import java.util.UUID
 import javax.inject.Inject
@@ -53,8 +51,8 @@ class NotesRepository @Inject constructor(
     suspend fun create(
         title: String = "",
         body: String = "",
-        color: NoteColor = NoteColor.DEFAULT,
-        style: NoteStyle = NoteStyle.CLASSIC,
+        color: Int = 0,
+        style: Int = 0,
         labels: List<String> = emptyList(),
         checklist: List<ChecklistItem> = emptyList()
     ): Note {
@@ -87,8 +85,8 @@ class NotesRepository @Inject constructor(
         title: String,
         body: String,
         checklist: List<ChecklistItem>,
-        color: NoteColor,
-        style: NoteStyle,
+        color: Int,
+        style: Int,
         labels: List<String>
     ) {
         val existing = dao.getById(id) ?: return

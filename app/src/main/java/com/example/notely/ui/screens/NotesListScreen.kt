@@ -61,17 +61,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.domain.AppSettings
-import com.example.notely.domain.CardStyleId
-import com.example.notely.domain.NoteColor
+import com.example.notely.domain.ListLayout
+import com.example.notely.domain.NoteStyleId
+import com.example.notely.domain.StyleMapping
 import com.example.notely.domain.Note
-import com.example.notely.ui.cards.CardStyleResolver
-import com.example.notely.ui.cards.NoteCard
-import com.example.notely.ui.cards.NoteCardCallbacks
-import com.example.notely.ui.cards.NoteCardData
-import com.example.notely.ui.theme.LocalIsDarkTheme
-import com.example.notely.domain.NoteAppearance
+import com.example.notely.ui.styles.NoteCard
+import com.example.notely.ui.styles.NoteCardCallbacks
+import com.example.notely.ui.styles.NoteCardData
+import com.example.notely.ui.styles.StyleMeta
+import com.example.notely.domain.StyleMetaJson
 import com.example.notely.domain.NoteSort
-import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.NoteTemplate
 import com.example.notely.vm.NotesViewModel
 import java.text.SimpleDateFormat
@@ -123,10 +122,14 @@ fun NotesListScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { viewModel.toggleGridView() }) {
+                    IconButton(onClick = { viewModel.toggleLayout() }) {
                         Icon(
                             Icons.Filled.List,
-                            contentDescription = if (settings.gridView) "Switch to list" else "Switch to grid"
+                            contentDescription = if (settings.layout == ListLayout.TWO_COLUMN) {
+                                "Switch to a single column"
+                            } else {
+                                "Switch to two columns"
+                            }
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
@@ -177,7 +180,7 @@ fun NotesListScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            } else if (settings.gridView) {
+            } else if (settings.layout == ListLayout.TWO_COLUMN) {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
                     // Room at the bottom so the floating button never sits on top of a note.
@@ -186,7 +189,14 @@ fun NotesListScreen(
                     verticalItemSpacing = 12.dp,
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
+                    itemsIndexed(
+                        notes,
+                        key = { _, note -> note.id },
+                        span = { index, note ->
+                            val style = note.toCardData(index, settings, 0).styleId
+                            if (style in wideStyles) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane
+                        }
+                    ) { index, note ->
                         NoteCardItem(
                             note = note,
                             index = index,
@@ -260,17 +270,24 @@ fun NotesListScreen(
 }
 
 
+/** The styles whose card is horizontal, so two of them cannot sit side by side. */
+internal val wideStyles = setOf("ticket", "boarding_pass", "terminal", "logcat")
+
 /** Turns a note into the data a card is allowed to see, and picks the style for it. */
-internal fun Note.toCardData(position: Int, settings: AppSettings): NoteCardData {
-    val styleId = CardStyleResolver.resolve(
-        id = id,
-        labels = labels,
-        locked = false,
-        hasColour = color != NoteColor.DEFAULT,
-        manual = CardStyleId.fromId(cardStyle),
-        mode = settings.cardStyleMode,
-        single = settings.singleCardStyle
+internal fun Note.toCardData(
+    position: Int,
+    settings: AppSettings,
+    indexInCategory: Int = 0
+): NoteCardData {
+    val styleId = StyleMapping.resolve(
+        stored = cardStyle,
+        categories = labels,
+        hasAudio = false,
+        noteId = id,
+        mode = settings.styleMode,
+        single = settings.singleStyle
     )
+    val fields = StyleMetaJson.decode(styleMeta)
     val calendar = java.util.Calendar.getInstance().apply { timeInMillis = updatedAt }
     return NoteCardData(
         id = id,
@@ -287,8 +304,24 @@ internal fun Note.toCardData(position: Int, settings: AppSettings): NoteCardData
         wordCount = wordCount(),
         dayOfMonth = calendar.get(java.util.Calendar.DAY_OF_MONTH),
         position = position,
+        indexInCategory = indexInCategory,
         styleId = styleId.id,
-        color = color.ordinal
+        meta = StyleMeta(
+            author = fields.author,
+            rating = fields.rating,
+            page = fields.page,
+            percent = fields.percent,
+            sleepMinutes = fields.sleep,
+            days = fields.days,
+            period = fields.period,
+            fromCode = fields.fromCode,
+            fromCity = fields.fromCity,
+            toCode = fields.toCode,
+            toCity = fields.toCity,
+            gate = fields.gate,
+            date = fields.date,
+            time = fields.time
+        )
     )
 }
 

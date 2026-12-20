@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.notely.data.local.NotelyDatabase
 import com.example.notely.data.repository.NotesRepository
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
 import com.example.notely.domain.SyncState
 import com.example.notely.sync.ChangePage
 import com.example.notely.sync.RemoteException

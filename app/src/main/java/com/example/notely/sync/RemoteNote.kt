@@ -2,8 +2,6 @@ package com.example.notely.sync
 
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
-import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.SyncState
 import kotlinx.serialization.Serializable
 
@@ -21,6 +19,8 @@ data class RemoteNote(
     val checklist: List<ChecklistItem> = emptyList(),
     val color: Int = 0,
     val style: Int = 0,
+    val cardStyle: String? = null,
+    val styleMeta: String? = null,
     val labels: List<String> = emptyList(),
     val pinned: Boolean = false,
     val archived: Boolean = false,
@@ -34,8 +34,10 @@ data class RemoteNote(
         title = title,
         body = body,
         checklist = checklist,
-        color = NoteColor.fromIndex(color),
-        style = NoteStyle.fromIndex(style),
+        color = color,
+        style = style,
+        cardStyle = cardStyle,
+        styleMeta = styleMeta,
         labels = labels,
         pinned = pinned,
         archived = archived,
@@ -56,8 +58,10 @@ data class RemoteNote(
             title = note.title,
             body = note.body,
             checklist = note.checklist,
-            color = note.color.ordinal,
-            style = note.style.ordinal,
+            color = note.color,
+            style = note.style,
+            cardStyle = note.cardStyle,
+            styleMeta = note.styleMeta,
             labels = note.labels,
             pinned = note.pinned,
             archived = note.archived,

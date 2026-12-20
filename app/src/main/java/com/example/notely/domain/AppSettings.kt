@@ -1,31 +1,18 @@
 package com.example.notely.domain
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
+/** Light, dark, or whatever the phone is set to. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Six selectable accent palettes, plus Material You dynamic colour when the ROM supports it. */
-enum class ThemePreset(val label: String) {
-    OCEAN("Ocean"),
-    SUNSET("Sunset"),
-    FOREST("Forest"),
-    GRAPE("Grape"),
-    CANDY("Candy"),
-    MONO("Mono");
-
-    companion object {
-        fun fromName(name: String?): ThemePreset =
-            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: OCEAN
-    }
-}
-
+/**
+ * Everything the settings screen can change. There is one accent pair and one background pair for
+ * the whole app; the thirteen note styles carry their own fixed identity inside them.
+ */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val preset: ThemePreset = ThemePreset.OCEAN,
-    val dynamicColor: Boolean = false,
     val textScale: Float = 1f,
-    val gridView: Boolean = true,
     val sort: NoteSort = NoteSort.UPDATED,
-    val defaultStyle: NoteStyle = NoteStyle.CLASSIC,
-    val cardStyleMode: CardStyleMode = CardStyleMode.AUTOMATIC,
-    val singleCardStyle: CardStyleId = CardStyleId.BOLD_PASTEL,
+    val layout: ListLayout = ListLayout.SINGLE,
+    val styleMode: StyleMode = StyleMode.AUTOMATIC,
+    val singleStyle: NoteStyleId = NoteStyleId.FROSTED_GLASS,
     val geminiModel: String = "gemini-4-neon"
 )

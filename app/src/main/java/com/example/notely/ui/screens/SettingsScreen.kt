@@ -42,13 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.notely.domain.CardStyleId
-import com.example.notely.domain.CardStyleMode
 import com.example.notely.domain.NoteSort
-import com.example.notely.domain.NoteStyle
+import com.example.notely.domain.ListLayout
+import com.example.notely.domain.NoteStyleId
+import com.example.notely.domain.StyleMode
 import com.example.notely.sync.SyncManager
 import com.example.notely.domain.ThemeMode
-import com.example.notely.domain.ThemePreset
 import com.example.notely.vm.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -109,43 +108,21 @@ fun SettingsScreen(
                     )
                 }
             }
-            Text("Palette", style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemePreset.entries.forEach { preset ->
-                    FilterChip(
-                        selected = settings.preset == preset,
-                        onClick = { viewModel.setPreset(preset) },
-                        label = { Text(preset.label) }
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Dynamic colour", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Follow the wallpaper colours on Android 12 and newer",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(checked = settings.dynamicColor, onCheckedChange = { viewModel.setDynamicColor(it) })
-            }
             Text("Text size in the editor: ${(settings.textScale * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
             Slider(
                 value = settings.textScale,
                 onValueChange = { viewModel.setTextScale(it) },
                 valueRange = 0.85f..1.4f
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Grid layout", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Two columns of cards, or a single list",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            Text("Layout", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ListLayout.entries.forEach { layout ->
+                    FilterChip(
+                        selected = settings.layout == layout,
+                        onClick = { viewModel.setLayout(layout) },
+                        label = { Text(layout.label) }
                     )
                 }
-                Switch(checked = settings.gridView, onCheckedChange = { viewModel.setGridView(it) })
             }
             Text("Sort by", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,56 +135,50 @@ fun SettingsScreen(
                 }
             }
 
-            Text("New notes start in", style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NoteStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = settings.defaultStyle == style,
-                        onClick = { viewModel.setDefaultStyle(style) },
-                        label = { Text(style.label) }
-                    )
-                }
-            }
-            Text(
-                text = settings.defaultStyle.blurb + ". Each note can still be changed on its own in the editor.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             HorizontalDivider()
 
-            Text("Card style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Note styles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                text = "How each note picks its card. Automatic reads the first label as the category, " +
-                    "gives a note with its own colour the Jewel tone that matches it, and falls back to " +
-                    "a fixed style per note so nothing ever changes look on its own.",
+                text = "Automatic reads the note's first label as its category and picks one of the " +
+                    "thirteen styles for it. One style for every note uses the style chosen below. A " +
+                    "note can always be set by hand from its own menu.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            CardStyleMode.entries.forEach { mode ->
+            StyleMode.entries.forEach { mode ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { viewModel.setCardStyleMode(mode) },
+                        .clickable { viewModel.setStyleMode(mode) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadioButton(selected = settings.cardStyleMode == mode, onClick = { viewModel.setCardStyleMode(mode) })
+                    RadioButton(
+                        selected = settings.styleMode == mode,
+                        onClick = { viewModel.setStyleMode(mode) }
+                    )
                     Text(mode.label, style = MaterialTheme.typography.bodyLarge)
                 }
             }
-            if (settings.cardStyleMode == CardStyleMode.SINGLE) {
+            if (settings.styleMode == StyleMode.SINGLE) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CardStyleId.entries.forEach { style ->
+                    NoteStyleId.entries.forEach { style ->
                         FilterChip(
-                            selected = settings.singleCardStyle == style,
-                            onClick = { viewModel.setSingleCardStyle(style) },
+                            selected = settings.singleStyle == style,
+                            onClick = { viewModel.setSingleStyle(style) },
                             label = { Text(style.label) }
                         )
                     }
                 }
             }
             OutlinedButton(onClick = { showCardStyles = true }) {
-                Text("See all twelve styles")
+                Text("See all thirteen styles")
+            }
+            if (com.example.notely.BuildConfig.DEBUG) {
+                // Debug builds only: the style gallery the spec asks for, card and editor top for
+                // all thirteen with synthetic notes. It never ships in a release build.
+                OutlinedButton(onClick = { showCardStyles = true }) {
+                    Text("Style gallery (debug)")
+                }
             }
             Text("Gemini AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(

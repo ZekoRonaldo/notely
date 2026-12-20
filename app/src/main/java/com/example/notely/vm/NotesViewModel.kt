@@ -68,15 +68,25 @@ class NotesViewModel @Inject constructor(
     fun setCardStyle(note: Note, styleId: String?) =
         viewModelScope.launch { repository.setCardStyle(note.id, styleId) }
 
-    fun setCardStyleMode(mode: com.example.notely.domain.CardStyleMode) =
-        viewModelScope.launch { settingsRepository.setCardStyleMode(mode) }
+    fun setStyleMode(mode: com.example.notely.domain.StyleMode) =
+        viewModelScope.launch { settingsRepository.setStyleMode(mode) }
 
-    fun setSingleCardStyle(style: com.example.notely.domain.CardStyleId) =
-        viewModelScope.launch { settingsRepository.setSingleCardStyle(style) }
+    fun setSingleStyle(style: com.example.notely.domain.NoteStyleId) =
+        viewModelScope.launch { settingsRepository.setSingleStyle(style) }
+
+    fun setLayout(layout: com.example.notely.domain.ListLayout) =
+        viewModelScope.launch { settingsRepository.setLayout(layout) }
 
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
 
-    fun toggleGridView() = viewModelScope.launch { settingsRepository.setGridView(!settings.value.gridView) }
+    fun toggleLayout() = viewModelScope.launch {
+        val next = if (settings.value.layout == com.example.notely.domain.ListLayout.TWO_COLUMN) {
+            com.example.notely.domain.ListLayout.SINGLE
+        } else {
+            com.example.notely.domain.ListLayout.TWO_COLUMN
+        }
+        settingsRepository.setLayout(next)
+    }
 
     fun togglePin(note: Note) = viewModelScope.launch { repository.setPinned(note.id, !note.pinned) }
 
@@ -104,8 +114,7 @@ class NotesViewModel @Inject constructor(
             val note = repository.create(
                 title = draft.title,
                 body = draft.body,
-                checklist = draft.checklist,
-                style = settings.value.defaultStyle
+                checklist = draft.checklist
             )
             onCreated(note.id)
         }

@@ -11,8 +11,6 @@ import com.example.notely.data.settings.SettingsRepository
 import com.example.notely.util.SecureKeyStore
 import com.example.notely.domain.ChecklistItem
 import com.example.notely.domain.Note
-import com.example.notely.domain.NoteColor
-import com.example.notely.domain.NoteStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -29,8 +27,10 @@ data class EditorUiState(
     val body: String = "",
     val checklist: List<ChecklistItem> = emptyList(),
     val labels: List<String> = emptyList(),
-    val color: NoteColor = NoteColor.DEFAULT,
-    val style: NoteStyle = NoteStyle.CLASSIC,
+    /** The old palette ordinal, carried through so an older note keeps its value. */
+    val color: Int = 0,
+    /** The old style ordinal, carried through so an older note keeps its value. */
+    val style: Int = 0,
     /** The card style this note resolved to, so the editor can wear the same paper. */
     val cardStyle: String? = null,
     val pinned: Boolean = false,
@@ -174,13 +174,9 @@ class EditorViewModel @Inject constructor(
         scheduleAutosave()
     }
 
-    fun setColor(color: NoteColor) {
-        _state.value = _state.value.copy(color = color)
-        scheduleAutosave()
-    }
-
-    fun setStyle(style: NoteStyle) {
-        _state.value = _state.value.copy(style = style)
+    /** Sets the note's own style, or null to let the app choose. */
+    fun setCardStyle(styleId: String?) {
+        _state.value = _state.value.copy(cardStyle = styleId)
         scheduleAutosave()
     }
 
