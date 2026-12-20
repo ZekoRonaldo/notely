@@ -306,18 +306,9 @@ fun EditorScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NoteStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = style == state.style,
-                            onClick = { viewModel.setStyle(style) },
-                            label = { Text(style.label) }
-                        )
-                    }
-                }
                 Text(
-                    text = state.style.blurb,
+                    text = "The card style is chosen from the note's own menu on the list, " +
+                        "where you can see all twelve drawn with this note's text.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

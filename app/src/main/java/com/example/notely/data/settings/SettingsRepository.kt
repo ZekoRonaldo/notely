@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.notely.domain.AppSettings
+import com.example.notely.domain.CardStyleId
+import com.example.notely.domain.CardStyleMode
 import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyle
 import com.example.notely.domain.ThemeMode
@@ -29,6 +31,8 @@ class SettingsRepository @Inject constructor(
         val gridView = booleanPreferencesKey("grid_view")
         val sort = stringPreferencesKey("sort")
         val defaultStyle = stringPreferencesKey("default_note_style")
+        val cardStyleMode = stringPreferencesKey("card_style_mode")
+        val singleCardStyle = stringPreferencesKey("single_card_style")
         val model = stringPreferencesKey("gemini_model")
     }
 
@@ -42,6 +46,8 @@ class SettingsRepository @Inject constructor(
             sort = prefs[Keys.sort]?.let { runCatching { NoteSort.valueOf(it) }.getOrNull() } ?: NoteSort.UPDATED,
             defaultStyle = prefs[Keys.defaultStyle]?.let { runCatching { NoteStyle.valueOf(it) }.getOrNull() }
                 ?: NoteStyle.CLASSIC,
+            cardStyleMode = CardStyleMode.fromName(prefs[Keys.cardStyleMode]),
+            singleCardStyle = CardStyleId.fromId(prefs[Keys.singleCardStyle]) ?: CardStyleId.BOLD_PASTEL,
             geminiModel = prefs[Keys.model] ?: DEFAULT_GEMINI_MODEL
         )
     }
@@ -54,6 +60,9 @@ class SettingsRepository @Inject constructor(
     suspend fun setSort(sort: NoteSort) = dataStore.edit { it[Keys.sort] = sort.name }
     suspend fun setDefaultStyle(style: NoteStyle) = dataStore.edit { it[Keys.defaultStyle] = style.name }
     suspend fun setGeminiModel(model: String) = dataStore.edit { it[Keys.model] = model.trim() }
+    suspend fun setCardStyleMode(mode: CardStyleMode) = dataStore.edit { it[Keys.cardStyleMode] = mode.name }
+    suspend fun setSingleCardStyle(style: CardStyleId) =
+        dataStore.edit { it[Keys.singleCardStyle] = style.id }
 
     companion object {
         /** Verified against the Gemini API model list in Google's docs on 2026-12-18. */

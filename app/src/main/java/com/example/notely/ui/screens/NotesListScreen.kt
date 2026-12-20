@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,7 +60,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.notely.domain.AppSettings
+import com.example.notely.domain.CardStyleId
+import com.example.notely.domain.NoteColor
 import com.example.notely.domain.Note
+import com.example.notely.ui.cards.CardStyleResolver
+import com.example.notely.ui.cards.NoteCard
+import com.example.notely.ui.cards.NoteCardCallbacks
+import com.example.notely.ui.cards.NoteCardData
 import com.example.notely.ui.theme.LocalIsDarkTheme
 import com.example.notely.domain.NoteAppearance
 import com.example.notely.domain.NoteSort
@@ -179,21 +186,16 @@ fun NotesListScreen(
                     verticalItemSpacing = 12.dp,
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(
-                        items = notes,
-                        key = { it.id },
-                        span = { note ->
-                            // Paper reads as a sheet of paper, so it takes the whole width.
-                            if (note.style == NoteStyle.PAPER) StaggeredGridItemSpan.FullLine
-                            else StaggeredGridItemSpan.SingleLane
-                        }
-                    ) { note ->
-                        NoteCard(
+                    itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
+                        NoteCardItem(
                             note = note,
+                            index = index,
+                            settings = settings,
                             onOpen = { onOpenNote(note.id) },
                             onPin = { viewModel.togglePin(note) },
                             onArchive = { viewModel.archive(note) },
-                            onTrash = { viewModel.trash(note) }
+                            onTrash = { viewModel.trash(note) },
+                            onCardStyle = { picked -> viewModel.setCardStyle(note, picked) }
                         )
                     }
                 }
@@ -203,13 +205,16 @@ fun NotesListScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(notes, key = { it.id }) { note ->
-                        NoteCard(
+                    itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
+                        NoteCardItem(
                             note = note,
+                            index = index,
+                            settings = settings,
                             onOpen = { onOpenNote(note.id) },
                             onPin = { viewModel.togglePin(note) },
                             onArchive = { viewModel.archive(note) },
-                            onTrash = { viewModel.trash(note) }
+                            onTrash = { viewModel.trash(note) },
+                            onCardStyle = { picked -> viewModel.setCardStyle(note, picked) }
                         )
                     }
                 }
@@ -254,215 +259,111 @@ fun NotesListScreen(
     }
 }
 
+
+/** Turns a note into the data a card is allowed to see, and picks the style for it. */
+internal fun Note.toCardData(position: Int, settings: AppSettings): NoteCardData {
+    val styleId = CardStyleResolver.resolve(
+        id = id,
+        labels = labels,
+        locked = false,
+        hasColour = color != NoteColor.DEFAULT,
+        manual = CardStyleId.fromId(cardStyle),
+        mode = settings.cardStyleMode,
+        single = settings.singleCardStyle
+    )
+    val calendar = java.util.Calendar.getInstance().apply { timeInMillis = updatedAt }
+    return NoteCardData(
+        id = id,
+        title = title,
+        body = preview(),
+        category = labels.firstOrNull(),
+        tags = labels,
+        updatedAt = updatedAt,
+        pinned = pinned,
+        locked = false,
+        checklistDone = checklist.count { it.checked },
+        checklistTotal = checklist.size,
+        hasAttachment = false,
+        wordCount = wordCount(),
+        dayOfMonth = calendar.get(java.util.Calendar.DAY_OF_MONTH),
+        position = position,
+        styleId = styleId.id,
+        color = color.ordinal
+    )
+}
+
+/** One card, plus the note's menu, which opens on a long press. */
 @Composable
-private fun NoteCard(
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+private fun NoteCardItem(
     note: Note,
+    index: Int,
+    settings: AppSettings,
     onOpen: () -> Unit,
     onPin: () -> Unit,
     onArchive: () -> Unit,
-    onTrash: () -> Unit
+    onTrash: () -> Unit,
+    onCardStyle: (String?) -> Unit
 ) {
-    val dark = LocalIsDarkTheme.current
-    val look = NoteAppearance.surface(note.style, note.color, dark)
-    var menuOpen by remember { mutableStateOf(false) }
-
-    val body: @Composable () -> Unit = {
-        // Paper keeps its text clear of the ruled margin line; Minimal needs almost no inset.
-        val inset = when (note.style) {
-            NoteStyle.MINIMAL -> 6.dp
-            NoteStyle.PAPER -> 16.dp
-            else -> 16.dp
-        }
-        val startInset = if (note.style == NoteStyle.PAPER) 34.dp else inset
-        Column(
-            Modifier.padding(start = startInset, top = inset, end = inset, bottom = inset),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    var menuOpen by remember(note.id) { mutableStateOf(false) }
+    var styleSheet by remember(note.id) { mutableStateOf(false) }
+    val data = note.toCardData(index, settings)
+    if (styleSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { styleSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = note.title.ifBlank { "Untitled" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(look.title),
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (note.pinned) {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = "Pinned",
-                        tint = Color(look.meta),
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
+            CardStylePickerSheet(
+                note = data,
+                chosen = note.cardStyle,
+                onPick = { picked ->
+                    styleSheet = false
+                    onCardStyle(picked)
                 }
-            }
-            val preview = note.preview()
-            if (preview.isNotBlank()) {
-                Text(
-                    text = preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(look.body),
-                    maxLines = 8,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formatDate(note.updatedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(look.meta),
-                    modifier = Modifier.weight(1f)
-                )
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Note actions", tint = Color(look.meta))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (note.pinned) "Unpin" else "Pin") },
-                            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onPin()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Archive") },
-                            leadingIcon = { Icon(Icons.Filled.List, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onArchive()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Move to trash") },
-                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onTrash()
-                            }
-                        )
-                    }
+            )
+        }
+    }
+    Box {
+        NoteCard(
+            data = data,
+            callbacks = NoteCardCallbacks(
+                onClick = onOpen,
+                onLongClick = { menuOpen = true }
+            )
+        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(if (note.pinned) "Unpin" else "Pin") },
+                leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    onPin()
                 }
-            }
+            )
+            DropdownMenuItem(
+                text = { Text("Archive") },
+                leadingIcon = { Icon(Icons.Filled.List, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    onArchive()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Card style") },
+                leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    styleSheet = true
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Move to trash") },
+                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    onTrash()
+                }
+            )
         }
     }
-
-    when (note.style) {
-        // No card at all: the text sits on the page, with a small dot carrying the colour.
-        NoteStyle.MINIMAL -> Box(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpen)
-        ) {
-            Row(Modifier.padding(vertical = 6.dp)) {
-                ColourDot(
-                    colour = Color(
-                        NoteAppearance.blend(
-                            if (dark) note.color.dark else note.color.light,
-                            look.title,
-                            0.2
-                        )
-                    ),
-                    dark = dark
-                )
-                Box(Modifier.weight(1f)) { body() }
-            }
-        }
-
-        // Border only, in the note's own colour, on tight corners.
-        NoteStyle.OUTLINE -> Surface(
-            onClick = onOpen,
-            shape = RoundedCornerShape(8.dp),
-            color = Color.Transparent,
-            border = BorderStroke(2.dp, Color(look.border ?: look.body)),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { body() }
-
-        // Square, flat, full width, with a margin line down the left like a ruled page.
-        NoteStyle.PAPER -> Surface(
-            onClick = onOpen,
-            shape = RoundedCornerShape(0.dp),
-            color = Color(look.fill ?: NoteAppearance.page(dark)),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(
-                Modifier
-                    .paperGrain(Color(look.title))
-                    .paperMarginLine(Color(look.meta))
-            ) { body() }
-        }
-
-        // The colour takes the whole tile and the text has flipped for contrast.
-        NoteStyle.FILLED -> Surface(
-            onClick = onOpen,
-            shape = RoundedCornerShape(28.dp),
-            color = Color(look.fill ?: NoteAppearance.page(dark)),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { body() }
-
-        // The original raised card: a pale tint, medium corners and a real shadow.
-        NoteStyle.CLASSIC -> Surface(
-            onClick = onOpen,
-            shape = RoundedCornerShape(16.dp),
-            color = Color(look.fill ?: NoteAppearance.page(dark)),
-            tonalElevation = 2.dp,
-            shadowElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { body() }
-    }
 }
-
-/** The colour marker Minimal uses instead of a card. */
-@Composable
-private fun ColourDot(colour: Color, dark: Boolean) {
-    Box(
-        Modifier
-            .padding(start = 4.dp, end = 10.dp, top = 6.dp)
-            .size(16.dp)
-            .background(colour, CircleShape)
-            .border(1.dp, if (dark) Color(0x33FFFFFF) else Color(0x22000000), CircleShape)
-    )
-}
-
-/** The ruled margin of Paper: one thin vertical line, inset from the left edge. */
-private fun Modifier.paperMarginLine(ink: Color): Modifier = drawBehind {
-    val x = 22.dp.toPx()
-    drawLine(
-        color = ink.copy(alpha = 0.35f),
-        start = Offset(x, 0f),
-        end = Offset(x, size.height),
-        strokeWidth = 1.dp.toPx()
-    )
-}
-
-/**
- * A faint, evenly spaced dot grid, drawn rather than shipped as an image so Paper costs nothing in
- * the APK. The dots are deterministic, so the card looks the same every time it is drawn.
- */
-private fun Modifier.paperGrain(tint: Color): Modifier = drawBehind {
-    val step = 7.dp.toPx()
-    val radius = 0.55.dp.toPx()
-    val dot = tint.copy(alpha = 0.05f)
-    var y = step / 2f
-    var row = 0
-    while (y < size.height) {
-        var x = if (row % 2 == 0) step / 2f else step
-        while (x < size.width) {
-            drawCircle(color = dot, radius = radius, center = Offset(x, y))
-            x += step
-        }
-        y += step
-        row++
-    }
-}
-
-private fun formatDate(millis: Long): String =
-    SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(millis))

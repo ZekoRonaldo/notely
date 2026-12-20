@@ -25,5 +25,7 @@ data class AppSettings(
     val gridView: Boolean = true,
     val sort: NoteSort = NoteSort.UPDATED,
     val defaultStyle: NoteStyle = NoteStyle.CLASSIC,
+    val cardStyleMode: CardStyleMode = CardStyleMode.AUTOMATIC,
+    val singleCardStyle: CardStyleId = CardStyleId.BOLD_PASTEL,
     val geminiModel: String = "gemini-4-neon"
 )

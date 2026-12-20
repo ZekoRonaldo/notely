@@ -32,6 +32,12 @@ class SettingsViewModel @Inject constructor(
     private val googleAuth: GoogleAuthManager
 ) : ViewModel() {
 
+    fun setCardStyleMode(mode: com.example.notely.domain.CardStyleMode) =
+        viewModelScope.launch { settingsRepository.setCardStyleMode(mode) }
+
+    fun setSingleCardStyle(style: com.example.notely.domain.CardStyleId) =
+        viewModelScope.launch { settingsRepository.setSingleCardStyle(style) }
+
     val settings: StateFlow<AppSettings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 

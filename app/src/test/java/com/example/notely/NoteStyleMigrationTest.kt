@@ -129,7 +129,7 @@ class NoteStyleMigrationTest {
         NotelyDatabase::class.java,
         databaseName
     )
-        .addMigrations(NotelyDatabase.MIGRATION_1_2)
+        .addMigrations(*NotelyDatabase.ALL_MIGRATIONS)
         .allowMainThreadQueries()
         .build()
 }

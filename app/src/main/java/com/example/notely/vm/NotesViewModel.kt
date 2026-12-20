@@ -65,6 +65,15 @@ class NotesViewModel @Inject constructor(
         if (state.configured && state.signedIn) syncManager.syncNow()
     }
 
+    fun setCardStyle(note: Note, styleId: String?) =
+        viewModelScope.launch { repository.setCardStyle(note.id, styleId) }
+
+    fun setCardStyleMode(mode: com.example.notely.domain.CardStyleMode) =
+        viewModelScope.launch { settingsRepository.setCardStyleMode(mode) }
+
+    fun setSingleCardStyle(style: com.example.notely.domain.CardStyleId) =
+        viewModelScope.launch { settingsRepository.setSingleCardStyle(style) }
+
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
 
     fun toggleGridView() = viewModelScope.launch { settingsRepository.setGridView(!settings.value.gridView) }

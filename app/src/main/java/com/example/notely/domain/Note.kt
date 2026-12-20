@@ -49,6 +49,8 @@ data class Note(
     val checklist: List<ChecklistItem>,
     val color: NoteColor,
     val style: NoteStyle = NoteStyle.CLASSIC,
+    /** Card style chosen by hand, or null when the app decides. */
+    val cardStyle: String? = null,
     val labels: List<String>,
     val pinned: Boolean,
     val archived: Boolean,

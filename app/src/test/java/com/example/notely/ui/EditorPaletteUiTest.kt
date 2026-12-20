@@ -92,7 +92,7 @@ class EditorPaletteUiTest {
 
     private fun openSheet() {
         compose.onNodeWithContentDescription("Note colour").performClick()
-        compose.waitUntil(5_000) { compose.countWithText("Style") > 0 }
+        compose.waitUntil(5_000) { compose.countWithText("Colour") > 0 }
     }
 
     @Test
@@ -100,7 +100,7 @@ class EditorPaletteUiTest {
         openEditor()
         openSheet()
 
-        compose.onNodeWithText("Style").assertIsDisplayed()
+        compose.onNodeWithText("Colour").assertIsDisplayed()
         compose.onNodeWithContentDescription("Colour Coral").performScrollTo().assertIsDisplayed()
         compose.saveScreenshot("02-palette-sheet-open")
 
@@ -131,25 +131,6 @@ class EditorPaletteUiTest {
         compose.onNodeWithContentDescription("Colour Sage").performScrollTo().assertIsSelected()
     }
 
-    @Test
-    fun everyStyleCanBeChosenAndSticks(): Unit = runBlocking {
-        openEditor()
-        openSheet()
-
-        NoteStyle.entries.forEach { style ->
-            compose.onNodeWithText(style.label).performScrollTo().performClick()
-            compose.waitForIdle()
-            compose.onNodeWithText(style.label).assertIsSelected()
-            compose.onNodeWithText("Done").performScrollTo().performClick()
-            awaitDatabase("style") { graph.notes.get(noteId)?.style == style }
-            assertEquals(style, readStyle())
-            // A brand new view model, reading the style back out of the database.
-            reopenEditor()
-            openSheet()
-            compose.onNodeWithText(style.label).performScrollTo().assertIsSelected()
-        }
-        compose.saveScreenshot("04-style-filled-selected")
-    }
 }
 
 internal fun androidx.compose.ui.test.junit4.ComposeContentTestRule.countWithText(text: String): Int =

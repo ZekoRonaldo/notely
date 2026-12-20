@@ -17,6 +17,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.notely.domain.CardStyleId
+import com.example.notely.domain.CardStyleMode
 import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyle
 import com.example.notely.sync.SyncManager
@@ -58,6 +66,18 @@ fun SettingsScreen(
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
     var modelText by remember(settings.geminiModel) { mutableStateOf(settings.geminiModel) }
+
+    var showCardStyles by remember { mutableStateOf(false) }
+    if (showCardStyles) {
+        Dialog(
+            onDismissRequest = { showCardStyles = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                CardStyleScreen(onClose = { showCardStyles = false })
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -156,6 +176,39 @@ fun SettingsScreen(
 
             HorizontalDivider()
 
+            Text("Card style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "How each note picks its card. Automatic reads the first label as the category, " +
+                    "gives a note with its own colour the Jewel tone that matches it, and falls back to " +
+                    "a fixed style per note so nothing ever changes look on its own.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            CardStyleMode.entries.forEach { mode ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setCardStyleMode(mode) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = settings.cardStyleMode == mode, onClick = { viewModel.setCardStyleMode(mode) })
+                    Text(mode.label, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            if (settings.cardStyleMode == CardStyleMode.SINGLE) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CardStyleId.entries.forEach { style ->
+                        FilterChip(
+                            selected = settings.singleCardStyle == style,
+                            onClick = { viewModel.setSingleCardStyle(style) },
+                            label = { Text(style.label) }
+                        )
+                    }
+                }
+            }
+            OutlinedButton(onClick = { showCardStyles = true }) {
+                Text("See all twelve styles")
+            }
             Text("Gemini AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 text = if (hasKey) "A key is saved on this phone." else "No key saved yet. The AI actions will tell you they need one until you add it here.",

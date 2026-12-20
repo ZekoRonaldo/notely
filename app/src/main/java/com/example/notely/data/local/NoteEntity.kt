@@ -29,6 +29,8 @@ data class NoteEntity(
      */
     @ColumnInfo(defaultValue = "0")
     val style: Int = 0,
+    /** Added in schema 3. Null means the note has no style of its own and the app decides. */
+    val cardStyle: String? = null,
     val labels: String,
     val pinned: Boolean,
     val archived: Boolean,
@@ -49,6 +51,7 @@ data class NoteEntity(
         }.getOrElse { emptyList() },
         color = NoteColor.fromIndex(color),
         style = NoteStyle.fromIndex(style),
+        cardStyle = cardStyle,
         labels = labels.split(",").map { it.trim() }.filter { it.isNotEmpty() },
         pinned = pinned,
         archived = archived,
@@ -72,6 +75,7 @@ data class NoteEntity(
             ),
             color = note.color.ordinal,
             style = note.style.ordinal,
+            cardStyle = note.cardStyle,
             labels = note.labels.joinToString(","),
             pinned = note.pinned,
             archived = note.archived,

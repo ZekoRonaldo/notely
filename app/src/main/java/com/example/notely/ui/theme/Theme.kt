@@ -52,18 +52,19 @@ fun NotelyTheme(settings: AppSettings, content: @Composable () -> Unit) {
             primary = Color(palette.primary).lightenForDark(),
             secondary = Color(palette.secondary).lightenForDark(),
             tertiary = Color(palette.tertiary).lightenForDark(),
-            background = if (settings.themeMode == ThemeMode.AMOLED) Color.Black else Color(0xFF141218),
-            surface = if (settings.themeMode == ThemeMode.AMOLED) Color.Black else Color(0xFF141218),
-            surfaceVariant = Color(0xFF26232B),
+            // The neutral screen the cards sit on, one step above it for bars and sheets.
+            background = if (settings.themeMode == ThemeMode.AMOLED) Color.Black else Color(0xFF0E0E11),
+            surface = if (settings.themeMode == ThemeMode.AMOLED) Color.Black else Color(0xFF0E0E11),
+            surfaceVariant = Color(0xFF1B1B21),
             onSurfaceVariant = Color(0xFFCAC4D0)
         )
         else -> lightColorScheme(
             primary = Color(palette.primary),
             secondary = Color(palette.secondary),
             tertiary = Color(palette.tertiary),
-            background = Color(0xFFFAF7F2),
-            surface = Color(0xFFFAF7F2),
-            surfaceVariant = Color(0xFFEFE9E1)
+            background = Color(0xFFF4F3EF),
+            surface = Color(0xFFF4F3EF),
+            surfaceVariant = Color(0xFFFFFFFF)
         )
     }
 

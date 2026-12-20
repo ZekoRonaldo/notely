@@ -117,51 +117,57 @@ read or write anything else in Drive, and the files do not appear in the Drive U
   push/pull) is covered by tests against a fake Drive.
 - **One device.** Nothing here has synced against a real second phone.
 
-## Per-note styles
+## Card styles
 
-A note's style is separate from its colour, so two notes with the same colour can still look
-different. All five are chosen in the same bottom sheet as the colour, and the default for new notes
-lives in Settings.
+A note's card is one of twelve, and they differ in shape, layout and typography, not in colour. Each
+style is its own component in `ui/cards/styles/`, behind the `NoteCardStyle` interface in
+`ui/cards/NoteCardContract.kt`; `AllCardStyles` in `ui/cards/NoteCard.kt` is the registry. Adding a
+thirteenth style is a new object plus one line in that list.
 
 | Style | What it draws |
 | --- | --- |
-| Classic | A raised card with a soft shadow, a pale tint of the colour and medium corners. |
-| Paper | Spans both columns of the grid. Square corners, no shadow, a faint dot grain drawn in code, and a thin margin rule down the left like a ruled page. |
-| Outline | No fill at all: a 2 dp border in the note's colour on tight corners, with the text on the page. |
-| Filled | The colour takes the whole tile at full strength, no border and no shadow, large corners, and the text flips to whichever ink contrasts better. |
-| Minimal | No card and no border: the text on the page with a small dot carrying the colour. |
+| Bold pastel | Rounded pastel block, an icon coin, a category chip, date and checklist progress. Five pastel sets. |
+| Dark luxe | Near-black card, thin gold rule under an uppercase eyebrow, serif title, gold footer. |
+| Neo-brutalist | Hard black border, a solid offset block behind it, boxy tags. No blur anywhere. |
+| Paper note | A ruled sheet with a strip of tape over the top edge, tilted 1.6 degrees, alternating by position. |
+| Ticket | A stub with month, day and weekday, a perforated divider with notches cut out of it, and the note on the tear-off side. |
+| Terminal | Title bar with three dots and a filename, monospace body, a blinking block cursor. |
+| Frosted glass | Flat coloured circles under a translucent panel. No blur in the list: the translucent fill is the fallback. |
+| Editorial | Magazine page: masthead rule, serif headline, hairline, a real drop cap spanning two lines, reading time. |
+| Aurora dark | Deep navy with flat coloured glows, an outline chip, a checklist progress bar. |
+| Swiss minimal | White card, a large number, one hairline rule, a strict text column. |
+| Cover card | A decorated header band with a ring, a circle and an icon tile, and a plain body underneath. |
+| Jewel tones | Small dense tiles in emerald, sapphire, amethyst or ruby. A note's own colour picks the jewel. |
 
-The five differ in shape, not only in paint, so they stay distinguishable at a glance: a pale raised
-card, a full-width sheet of paper, an empty bordered box, a saturated tile and plain text. The notes
-grid honours a per-style span, which is what lets Paper run edge to edge. Each style is drawn in one
-`when` in `ui/screens/NotesListScreen.kt`, so changing one is a one-line adjustment.
+Every card is presentation only. `NoteCardData` in `ui/cards/NoteCardContract.kt` is the whole of
+what a card can see: title, preview, category, tags, date, pinned, locked, checklist progress,
+attachment hint, word count, day of month, position, selection, and the note's colour. The cards
+never touch the database, a repository or a view model.
 
-Text colour is never left to the theme. `domain/NoteStyle.kt` resolves the ink for every style and
-colour with WCAG relative luminance, and `NoteStyleContrastTest` walks all five styles against all
-twelve colours in both light and dark and fails the build if any combination drops below 4.5:1. The
-lowest ratio in the current palette is 7.99:1.
+**How a note gets its style.** `ui/cards/CardStyle.kt` holds the rules. In automatic mode the first
+label is read as the category (Ideas, Work, Travel, Code, Journal and so on), a note carrying its
+own palette colour gets a Jewel tone, and anything else gets a style chosen from a hash of the note
+id, so the same note always looks the same. A style picked by hand always wins. Settings can also
+put every note on one style.
 
-The style is stored as a new column, so the database moved to schema 2 with a real migration
-(`NotelyDatabase.MIGRATION_1_2`) that adds the column with a default of 0, which is Classic.
-`NoteStyleMigrationTest` builds a database with the schema-1 DDL and its four indices, upgrades it
-through the shipped migration, and checks that a note written before styles existed comes back
-intact and reads as Classic.
+**Notely has no lock and no attachments.** The card contract has both slots and every card renders
+them, but nothing sets them today, so no card shows a lock or hides its body. Adding a real lock is a
+feature, not a restyle.
 
-## What is in the app today
+**The old five styles are dormant.** The `style` column stays in the database untouched; no row is
+rewritten. Cards ignore it. A note written before this build therefore looks the way the app chooses
+for it, not the way its old Classic or Paper said.
 
-- Notes list: staggered grid or single list, search across title/body/labels with a one-tap clear, sort by updated/created/title, per-note menu for pin, archive and trash, large FAB.
-- Navigation drawer on the notes screen with Notes, Archive (n), Trash (n), Labels (n) and Settings. Each is its own screen: Archive and Trash share one screen with two tabs, each row offering Unarchive, Restore or Delete forever, and the Labels screen lists every label with its note count and filters the list when picked.
-- Trash deletes nothing on its own. There is no timer and no purge: a note leaves the trash when Delete forever is pressed on it, or when Empty trash is pressed for the whole trash after a dialog names how many notes will go. Nothing else removes a note.
-- Notes archived or trashed by an earlier build are listed in those screens and can be restored.
-- Templates: the + button offers a blank note or one of three starters (checklist, meeting note, journal entry), each filled with real headings rather than placeholder text.
-- Google Drive sync, code-complete and switched off until you supply an OAuth client id: sign-in with Credential Manager, one JSON file per note in the private app data folder, incremental pull through the change feed, push of edited notes, last-write-wins with the loser kept as a Conflict copy, tombstones for deletes, a 15 minute background job plus sync after an edit and on opening the app, and named handling for an expired token, revoked access, a changed account, rate limits and partial failures.
-- Editor: title and body, autosave 500 ms after you stop typing plus a save on leaving, undo and redo, word and character counts, pin, move to trash.
-- Per-note look: five styles (Classic, Paper, Outline, Filled, Minimal) beside the 12-colour palette in one sheet, with a default style in Settings for new notes. Each note keeps its own style and colour.
-- Checklists and labels inside the editor.
-- Themes: six presets (Ocean, Sunset, Forest, Grape, Candy, Mono), light/dark/system/AMOLED, dynamic colour on Android 12+, applied instantly and persisted.
-- Poppins typography, bundled as five TTF files, nothing downloaded at runtime.
-- AI actions on the selection (or the whole note): enhance, proofread, professional, casual, shorten, expand, summarize, fix formatting, translate into 13 languages, continue writing, generate title, extract action items. Streaming answer, original-versus-result preview, Replace, Insert below, Copy, Discard, Retry, one-time consent, and explicit errors for a missing key, a rejected key, quota, offline and empty answers. Every prompt lives in `ai/PromptTemplates.kt`.
-- Only INTERNET and ACCESS_NETWORK_STATE are requested by this app's own code. WorkManager adds WAKE_LOCK, RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which its background work requires; USE_BIOMETRIC and USE_FINGERPRINT are explicitly removed at manifest merge because the app never asks for biometrics.
+**Schema.** The card style is a nullable `cardStyle` column added in schema 3 with
+`NotelyDatabase.MIGRATION_2_3`. Existing rows keep every field and get null, which means "the app
+decides". `CardStyleMigrationTest` opens a real schema-2 database with three notes in it (one
+carrying an old style value, one archived, one trashed with a checklist), upgrades it through the
+shipped migration, and checks that every field survived, that no note was given a style behind his
+back, and that a note with an old style still opens, edits and saves a new card style.
+
+**Accessibility.** Each card exposes one content description: title, category, date, and pinned,
+locked or selected. Titles clamp at two lines and bodies at three, except Swiss and Jewel at two.
+Selection draws an outline and a check badge at the leading corner on top of whatever the style drew.
 
 ## UI tests
 
@@ -194,7 +200,7 @@ On a small machine run one class at a time; the Robolectric JVM is the largest t
 | `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 18,681,238 bytes (17.8 MB), sha256 `3f4dd45e083855ab2a020114daa29a13f3edc3f1b4ca4b5a6db3fe24cc96cf34`, built from commit `dda7008`. |
 | `aapt2 dump badging` on that APK | package `com.example.notely`, label "Notely", versionCode 6, versionName 0.6, minSdk 26, targetSdk 35 |
 | `aapt2 dump permissions` on that APK | INTERNET and ACCESS_NETWORK_STATE from this app, plus WAKE_LOCK, RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which WorkManager adds for the 15 minute sync, and AndroidX's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. Nothing else, and still no biometrics. |
-| `./gradlew testDebugUnitTest` | **passed**, 62 tests, 0 failures: 48 unit tests plus 14 UI tests that render and drive the real screens (see above). The unit tests cover Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, the template content, the merge rules on their own, and the sync engine end to end against a real Room database and a fake Drive (first sync both ways, no duplicates, both conflict directions, tombstones in both directions, delete-push, the change feed on the second run, one note failing without stopping the rest, a rate-limited run, and an unconfigured build doing nothing) |
+| `./gradlew testDebugUnitTest` | **passed**, 77 tests, 0 failures: 62 unit tests plus 15 UI tests that render and drive the real screens (see above). The unit tests cover Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, the template content, the merge rules on their own, and the sync engine end to end against a real Room database and a fake Drive (first sync both ways, no duplicates, both conflict directions, tombstones in both directions, delete-push, the change feed on the second run, one note failing without stopping the rest, a rate-limited run, and an unconfigured build doing nothing) |
 | `./gradlew lintDebug` | **passed**, 0 errors, 13 warnings, none of them suppressed: 5 UseKtx suggestions, 3 NewerVersionAvailable (alpha versions lint suggests but would not build here), 2 missing monochrome launcher icons, a redundant activity label, targetSdk 35 while the latest is higher, and one obsolete SDK check. |
 | `./gradlew assembleRelease -Pnotely.skipShrink=true` | **passed**, signed with the release key. `app/build/outputs/apk/release/app-release.apk`, 13,626,452 bytes, sha256 `f0dee2443a246d957807049468e9086a58721aae8b6afb464db3a853a57b306a`, certificate SHA-1 `02:FE:38:19:94:11:3A:16:8D:65:22:E0:4D:66:9F:80:61:60:92:AD`. Not minified: R8 does not finish on this 2 GB machine, so this APK is built with shrinking off. The committed config keeps shrinking on. |
 
