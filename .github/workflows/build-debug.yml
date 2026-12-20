@@ -107,9 +107,17 @@ jobs:
         run: |
           # One release per version. A push that does not change the version (a README edit, say)
           # leaves the existing release alone instead of failing or publishing a duplicate tag.
+          # A release that already carries this exact APK is left alone; anything else is a sign the
+          # version was not bumped, so the job fails loudly instead of skipping a real build.
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists for this version; leaving it as it is."
-            exit 0
+            existing="$(gh release view "$TAG" --json assets --jq '.assets[0].digest' || true)"
+            wanted="sha256:$(cut -d' ' -f1 "out/notely-debug-${{ steps.version.outputs.name }}.apk.sha256")"
+            if [ "$existing" = "$wanted" ]; then
+              echo "Release $TAG already holds this exact APK; nothing to publish."
+              exit 0
+            fi
+            echo "Release $TAG already exists with a different APK: bump the version in app/build.gradle.kts." >&2
+            exit 1
           fi
           gh release create "$TAG" \
             "out/notely-debug-${{ steps.version.outputs.name }}.apk" \
