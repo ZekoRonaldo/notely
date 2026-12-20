@@ -31,6 +31,8 @@ data class EditorUiState(
     val labels: List<String> = emptyList(),
     val color: NoteColor = NoteColor.DEFAULT,
     val style: NoteStyle = NoteStyle.CLASSIC,
+    /** The card style this note resolved to, so the editor can wear the same paper. */
+    val cardStyle: String? = null,
     val pinned: Boolean = false,
     val loaded: Boolean = false,
     val wordCount: Int = 0,
@@ -80,6 +82,7 @@ class EditorViewModel @Inject constructor(
                         labels = note.labels,
                         color = note.color,
                         style = note.style,
+                        cardStyle = note.cardStyle,
                         pinned = note.pinned,
                         loaded = true
                     ).withCounts()

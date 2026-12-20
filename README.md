@@ -169,6 +169,33 @@ back, and that a note with an old style still opens, edits and saves a new card 
 locked or selected. Titles clamp at two lines and bodies at three, except Swiss and Jewel at two.
 Selection draws an outline and a check badge at the leading corner on top of whatever the style drew.
 
+## The editor wears the card style
+
+Opening a note does not drop the style at the list. `ui/editor/EditorSkin.kt` maps every card style to
+the paper and ink the editor writes on: the surface colour, the title and body ink, the typeface
+(sans, serif or mono), the title and body sizes, and the frame the style asks for.
+
+| Style | Editor |
+| --- | --- |
+| Bold pastel | The pastel surface with its own dark ink; a note on the default colour gets a pastel set. |
+| Dark luxe | Near-black page, serif title, gold accents, thin gold border. |
+| Neo-brutalist | The pastel fill with a hard black border. No offset block: it would fight the layout. |
+| Paper note | Ruled paper, serif type, rules behind the writing only. |
+| Ticket | The white ticket body with its green ink and dark green top bar. The stub stays on the card. |
+| Terminal | Dark green page, monospace throughout, green headings and field borders. |
+| Frosted glass | The coloured backdrop with its circles at the corners and a glass panel over the writing. |
+| Editorial | Cream page, serif type, the accent rule at the top. The drop cap stays on the card. |
+| Aurora dark | Navy page with the glow circles and a translucent panel. |
+| Swiss minimal | White page, black ink, the red accent. The big number stays on the card. |
+| Cover card | White page with the variant's ink and its header colour as the top bar. The header band stays on the card. |
+| Jewel tones | The jewel's fill, border and ink. |
+
+Three rules hold for every one of them. The ink is chosen with the same contrast function the cards
+use, so text never falls below the ratio the spec sets. The toolbar does not move and nothing is
+pinned over the writing area, so it stays reachable with the keyboard up. And the editor only changes
+what it draws: autosave, undo and redo, checklists, labels, the AI action, pin and archive behave
+exactly as before.
+
 ## UI tests
 
 The screens are tested by driving them, not by inspecting their view models. `app/src/test/java/com/example/notely/ui/`

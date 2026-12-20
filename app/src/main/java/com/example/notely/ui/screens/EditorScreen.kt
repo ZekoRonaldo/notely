@@ -76,6 +76,7 @@ import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
 import com.example.notely.domain.Note
 import com.example.notely.domain.NoteAppearance
+import com.example.notely.ui.editor.editorFrame
 import com.example.notely.domain.NoteColor
 import com.example.notely.domain.NoteStyle
 import com.example.notely.ui.theme.LocalIsDarkTheme
@@ -102,7 +103,13 @@ fun EditorScreen(
     var newItem by remember { mutableStateOf("") }
     var newLabel by remember { mutableStateOf("") }
     val dark = LocalIsDarkTheme.current
-    val surface = NoteAppearance.surface(state.style, state.color, dark)
+    // The editor wears the note's card style: same paper, same ink, same typeface.
+    val skin = com.example.notely.ui.editor.editorSkinFor(
+        styleId = state.cardStyle,
+        color = Color(if (dark) state.color.dark else state.color.light),
+        dark = dark,
+        noteId = state.id
+    )
     val scroll = rememberScrollState()
 
     DisposableEffect(Unit) {
@@ -110,10 +117,16 @@ fun EditorScreen(
     }
 
     Scaffold(
-        containerColor = Color(surface.fill ?: NoteAppearance.page(dark)),
+        containerColor = skin.background,
         topBar = {
             TopAppBar(
                 title = {},
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = skin.topBar,
+                    titleContentColor = skin.onTopBar,
+                    navigationIconContentColor = skin.onTopBar,
+                    actionIconContentColor = skin.onTopBar
+                ),
                 navigationIcon = {
                     IconButton(onClick = {
                         viewModel.saveNow()
@@ -159,12 +172,12 @@ fun EditorScreen(
                 Text(
                     text = "${state.wordCount} words  ·  ${state.charCount} characters",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = skin.metaInk
                 )
                 Text(
                     text = "Saves as you type",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = skin.metaInk
                 )
             }
         }
@@ -173,19 +186,36 @@ fun EditorScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .editorFrame(skin)
                 .verticalScroll(scroll)
                 .padding(horizontal = 16.dp)
         ) {
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
-                placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                placeholder = {
+                    Text(
+                        "Title",
+                        fontFamily = skin.titleFont,
+                        fontSize = skin.titleSize,
+                        color = skin.metaInk.copy(alpha = 0.5f)
+                    )
+                },
+                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = skin.titleFont,
+                    fontSize = skin.titleSize,
+                    lineHeight = skin.titleSize * 1.2f,
+                    fontWeight = FontWeight.Medium,
+                    color = skin.titleInk
+                ),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = skin.titleInk,
+                    unfocusedTextColor = skin.titleInk,
+                    cursorColor = skin.accent
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -197,13 +227,28 @@ fun EditorScreen(
                     val sel = newValue.selection
                     viewModel.setSelection(if (sel.collapsed) null else minOf(sel.start, sel.end)..(maxOf(sel.start, sel.end) - 1))
                 },
-                placeholder = { Text("Start writing…") },
-                textStyle = MaterialTheme.typography.bodyLarge,
+                placeholder = {
+                    Text(
+                        "Start writing…",
+                        fontFamily = skin.bodyFont,
+                        fontSize = skin.bodySize,
+                        color = skin.metaInk.copy(alpha = 0.5f)
+                    )
+                },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = skin.bodyFont,
+                    fontSize = skin.bodySize,
+                    lineHeight = skin.bodyLineHeight,
+                    color = skin.bodyInk
+                ),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
+                    unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = skin.bodyInk,
+                    unfocusedTextColor = skin.bodyInk,
+                    cursorColor = skin.accent
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -215,6 +260,7 @@ fun EditorScreen(
                 text = "Checklist",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
+                color = skin.bodyInk,
                 modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
             )
             state.checklist.forEach { item ->
@@ -239,6 +285,13 @@ fun EditorScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = skin.bodyInk,
+                        unfocusedTextColor = skin.bodyInk,
+                        focusedBorderColor = skin.accent,
+                        unfocusedBorderColor = skin.metaInk.copy(alpha = 0.6f),
+                        cursorColor = skin.accent
+                    ),
                     value = newItem,
                     onValueChange = { newItem = it },
                     placeholder = { Text("Add an item") },
@@ -262,6 +315,7 @@ fun EditorScreen(
             // Labels
             Text(
                 text = "Labels",
+                color = skin.bodyInk,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
@@ -278,6 +332,13 @@ fun EditorScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = skin.bodyInk,
+                        unfocusedTextColor = skin.bodyInk,
+                        focusedBorderColor = skin.accent,
+                        unfocusedBorderColor = skin.metaInk.copy(alpha = 0.6f),
+                        cursorColor = skin.accent
+                    ),
                     value = newLabel,
                     onValueChange = { newLabel = it },
                     placeholder = { Text("Add a label") },
@@ -368,7 +429,7 @@ fun EditorScreen(
                 Text(
                     text = "Text stays readable on every style and colour, in light and dark.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = skin.metaInk
                 )
                 Button(
                     onClick = {
