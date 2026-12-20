@@ -188,7 +188,10 @@ fun EditorScreen(
             com.example.notely.ui.styles.StyleBackdrop(
                 tokens = tokens,
                 scale = com.example.notely.ui.styles.BackdropScale,
-                modifier = Modifier.fillMaxSize()
+                // The decoration starts under the top bar, so an icon never lands on a circle.
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
             )
             Column(
                 Modifier
@@ -355,8 +358,18 @@ fun EditorScreen(
                     InputChip(
                         selected = false,
                         onClick = { viewModel.removeLabel(label) },
-                        label = { Text(label) },
-                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Remove label") }
+                        label = { Text(label, color = tokens.chipText) },
+                        colors = androidx.compose.material3.InputChipDefaults.inputChipColors(
+                            containerColor = tokens.chipFill,
+                            labelColor = tokens.chipText
+                        ),
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Remove label",
+                                tint = tokens.chipText
+                            )
+                        }
                     )
                 }
             }

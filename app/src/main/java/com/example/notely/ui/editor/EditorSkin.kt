@@ -40,7 +40,15 @@ data class EditorSkin(
 fun editorSkinFor(tokens: StyleTokens): EditorSkin = EditorSkin(
     background = tokens.base,
     titleInk = tokens.text,
-    bodyInk = tokens.sub,
+    // The mono and paper styles print their body in the main ink; the dark and glass styles print
+    // it in the secondary ink, exactly as their cards do.
+    bodyInk = if (tokens.family == com.example.notely.ui.styles.StyleFamily.TERMINAL ||
+        tokens.family == com.example.notely.ui.styles.StyleFamily.EDITORIAL
+    ) {
+        tokens.text
+    } else {
+        tokens.sub
+    },
     metaInk = tokens.sub,
     accent = tokens.acc,
     titleFont = tokens.titleFont,
