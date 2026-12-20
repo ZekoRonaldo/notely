@@ -105,19 +105,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: debug-${{ steps.version.outputs.name }}
         run: |
-          # One release per version. A push that does not change the version (a README edit, say)
-          # leaves the existing release alone instead of failing or publishing a duplicate tag.
-          # A release that already carries this exact APK is left alone; anything else is a sign the
-          # version was not bumped, so the job fails loudly instead of skipping a real build.
+          # One release per version, and the link never changes. A build of the same version
+          # replaces the asset in place, so the download link he was given always serves the
+          # newest build of that version. A new version makes a new release.
+          NOTES="Debug build from commit ${{ github.sha }}, version ${{ steps.version.outputs.name }} (versionCode ${{ steps.version.outputs.code }}). Built by GitHub Actions: unit tests and lint passed before the APK was produced. Not a signed release build."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            existing="$(gh release view "$TAG" --json assets --jq '.assets[0].digest' || true)"
-            wanted="sha256:$(cut -d' ' -f1 "out/notely-debug-${{ steps.version.outputs.name }}.apk.sha256")"
-            if [ "$existing" = "$wanted" ]; then
-              echo "Release $TAG already holds this exact APK; nothing to publish."
-              exit 0
-            fi
-            echo "Release $TAG already exists with a different APK: bump the version in app/build.gradle.kts." >&2
-            exit 1
+            echo "Release $TAG exists; replacing its APK with this build of the same version."
+            gh release upload "$TAG" \
+              "out/notely-debug-${{ steps.version.outputs.name }}.apk" \
+              "out/notely-debug-${{ steps.version.outputs.name }}.apk.sha256" \
+              --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+            exit 0
           fi
           gh release create "$TAG" \
             "out/notely-debug-${{ steps.version.outputs.name }}.apk" \
