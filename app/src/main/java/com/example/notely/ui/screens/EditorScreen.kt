@@ -77,6 +77,7 @@ import com.example.notely.ai.PromptTemplates
 import com.example.notely.domain.Note
 import com.example.notely.domain.NoteAppearance
 import com.example.notely.ui.editor.editorFrame
+import com.example.notely.ui.editor.readableInk
 import com.example.notely.domain.NoteColor
 import com.example.notely.domain.NoteStyle
 import com.example.notely.ui.theme.LocalIsDarkTheme
@@ -136,13 +137,17 @@ fun EditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { viewModel.undo() }, enabled = state.canUndo) {
+                    val barButton = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = skin.onTopBar,
+                        disabledContentColor = skin.onTopBar.copy(alpha = 0.38f)
+                    )
+                    TextButton(onClick = { viewModel.undo() }, enabled = state.canUndo, colors = barButton) {
                         Text("Undo")
                     }
-                    TextButton(onClick = { viewModel.redo() }, enabled = state.canRedo) {
+                    TextButton(onClick = { viewModel.redo() }, enabled = state.canRedo, colors = barButton) {
                         Text("Redo")
                     }
-                    TextButton(onClick = { viewModel.openAi() }) {
+                    TextButton(onClick = { viewModel.openAi() }, colors = barButton) {
                         Text("AI")
                     }
                     IconButton(onClick = { colorSheet = true }) {
@@ -152,7 +157,7 @@ fun EditorScreen(
                         Icon(
                             Icons.Filled.Star,
                             contentDescription = if (state.pinned) "Unpin" else "Pin",
-                            tint = if (state.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (state.pinned) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
                         )
                     }
                     IconButton(onClick = { viewModel.trash(onBack) }) {
@@ -169,15 +174,18 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // The status line sits on the page, not on a bar, so its ink is chosen against the
+                // page like every other hint: metaInk first, and the contrast rule when that fades.
+                val footerInk = readableInk(skin.metaInk, skin.background, minimum = 3.0)
                 Text(
                     text = "${state.wordCount} words  ·  ${state.charCount} characters",
                     style = MaterialTheme.typography.labelMedium,
-                    color = skin.metaInk
+                    color = footerInk
                 )
                 Text(
                     text = "Saves as you type",
                     style = MaterialTheme.typography.labelSmall,
-                    color = skin.metaInk
+                    color = footerInk
                 )
             }
         }
@@ -198,7 +206,7 @@ fun EditorScreen(
                         "Title",
                         fontFamily = skin.titleFont,
                         fontSize = skin.titleSize,
-                        color = skin.metaInk.copy(alpha = 0.5f)
+                        color = skin.hintInk
                     )
                 },
                 textStyle = MaterialTheme.typography.headlineSmall.copy(
@@ -232,7 +240,7 @@ fun EditorScreen(
                         "Start writing…",
                         fontFamily = skin.bodyFont,
                         fontSize = skin.bodySize,
-                        color = skin.metaInk.copy(alpha = 0.5f)
+                        color = skin.hintInk
                     )
                 },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -288,9 +296,11 @@ fun EditorScreen(
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedTextColor = skin.bodyInk,
                         unfocusedTextColor = skin.bodyInk,
-                        focusedBorderColor = skin.accent,
+                        focusedBorderColor = skin.actionInk,
                         unfocusedBorderColor = skin.metaInk.copy(alpha = 0.6f),
-                        cursorColor = skin.accent
+                        focusedPlaceholderColor = skin.hintInk,
+                        unfocusedPlaceholderColor = skin.hintInk,
+                        cursorColor = skin.actionInk
                     ),
                     value = newItem,
                     onValueChange = { newItem = it },
@@ -335,9 +345,11 @@ fun EditorScreen(
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedTextColor = skin.bodyInk,
                         unfocusedTextColor = skin.bodyInk,
-                        focusedBorderColor = skin.accent,
+                        focusedBorderColor = skin.actionInk,
                         unfocusedBorderColor = skin.metaInk.copy(alpha = 0.6f),
-                        cursorColor = skin.accent
+                        focusedPlaceholderColor = skin.hintInk,
+                        unfocusedPlaceholderColor = skin.hintInk,
+                        cursorColor = skin.actionInk
                     ),
                     value = newLabel,
                     onValueChange = { newLabel = it },
@@ -346,10 +358,15 @@ fun EditorScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = {
-                    viewModel.addLabel(newLabel)
-                    newLabel = ""
-                }) { Text("Add") }
+                TextButton(
+                    onClick = {
+                        viewModel.addLabel(newLabel)
+                        newLabel = ""
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = skin.actionInk
+                    )
+                ) { Text("Add") }
             }
 
             Box(Modifier.size(24.dp))

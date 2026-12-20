@@ -37,6 +37,10 @@ data class EditorSkin(
     val bodyLineHeight: TextUnit,
     val topBar: Color,
     val onTopBar: Color,
+    /** Muted ink for placeholders and hints, chosen against the page. */
+    val hintInk: Color,
+    /** Ink for secondary actions on the page: the accent when it reads, the body ink when it does not. */
+    val actionInk: Color,
     val frame: Frame = Frame.NONE,
     val ruleColor: Color = Color.Transparent,
     val panelFill: Color = Color.Transparent,
@@ -74,6 +78,8 @@ fun editorSkinFor(styleId: String?, color: Color, dark: Boolean, noteId: String)
         bodyLineHeight: TextUnit = 26.sp,
         topBar: Color = background,
         onTopBar: Color = titleInk,
+        hintInk: Color = Color.Unspecified,
+        actionInk: Color = Color.Unspecified,
         frame: EditorSkin.Frame = EditorSkin.Frame.NONE,
         ruleColor: Color = Color.Transparent,
         panelFill: Color = Color.Transparent,
@@ -81,8 +87,26 @@ fun editorSkinFor(styleId: String?, color: Color, dark: Boolean, noteId: String)
         backdrop: Color = Color.Transparent,
         backdropDots: List<Color> = emptyList()
     ) = EditorSkin(
-        background, titleInk, bodyInk, metaInk, accent, titleFont, bodyFont, titleSize, bodySize,
-        bodyLineHeight, topBar, onTopBar, frame, ruleColor, panelFill, panelBorder, backdrop, backdropDots
+        background = background,
+        titleInk = titleInk,
+        bodyInk = bodyInk,
+        metaInk = metaInk,
+        accent = accent,
+        titleFont = titleFont,
+        bodyFont = bodyFont,
+        titleSize = titleSize,
+        bodySize = bodySize,
+        bodyLineHeight = bodyLineHeight,
+        topBar = topBar,
+        onTopBar = onTopBar,
+        hintInk = if (hintInk == Color.Unspecified) readableInk(bodyInk, background, minimum = 3.0) else hintInk,
+        actionInk = if (actionInk == Color.Unspecified) readableInk(accent, background, minimum = 3.0) else actionInk,
+        frame = frame,
+        ruleColor = ruleColor,
+        panelFill = panelFill,
+        panelBorder = panelBorder,
+        backdrop = backdrop,
+        backdropDots = backdropDots
     )
 
     return when (style) {
@@ -388,3 +412,15 @@ fun Modifier.editorFrame(skin: EditorSkin): Modifier = this
             }
         }
     }
+
+/**
+ * The ink to use on [page] for something secondary: the preferred colour if it clears [minimum]
+ * against the page, and the page's own readable ink if it does not, so nothing is ever chosen
+ * against the wrong background.
+ */
+fun readableInk(preferred: Color, page: Color, minimum: Double = 3.0): Color {
+    val pageArgb = page.toArgb().toLong() and 0xFFFFFFFFL
+    val preferredArgb = preferred.toArgb().toLong() and 0xFFFFFFFFL
+    val readable = NoteAppearance.contrastRatio(preferredArgb, pageArgb) >= minimum
+    return if (readable) preferred else Color(NoteAppearance.readableOn(pageArgb))
+}
