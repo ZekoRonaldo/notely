@@ -217,7 +217,7 @@ On a small machine run one class at a time; the Robolectric JVM is the largest t
 
 | Check | Result |
 | --- | --- |
-| `./gradlew assembleDebug` | **passed** for 0.11, the thirteen-style build: `app/build/outputs/apk/debug/app-debug.apk`, 18,927,061 bytes, sha256 `a5d0402bb53dc4c1082b16d524a67844fc343609cd16939488f392e446dbd9e9`. `aapt2 dump badging` reads package `com.example.notely`, versionCode 11, versionName 0.11, minSdk 26, targetSdk 35. CI builds and publishes the release from `.github/workflows/build-debug.yml`. |
+| `./gradlew assembleDebug` | **passed** for 0.11, the thirteen-style build: 18,927,061 bytes from this machine, `aapt2 dump badging` reads package `com.example.notely`, versionCode 11, versionName 0.11, minSdk 26, targetSdk 35. CI rebuilds the same version and publishes it as `notely-debug-0.11.apk` with a `.sha256` file beside it; check the APK you download against that sidecar, because a build made on another machine is not byte-identical to this one. |
 | `./gradlew testDebugUnitTest` | **passed**, 61 tests, 0 failures, on the thirteen-style code. The unit tests cover Room DAO behaviour, the note model, every AI prompt template, the style mapping rules, the schema 3 to 4 migration against a real database, the merge rules, and the sync engine end to end against a real Room database and a fake Drive. The UI tests render and drive the real screens. |
 | `./gradlew lintDebug` | Last full result before the thirteen: **passed**, 0 errors, 13 warnings, none suppressed. Lint is run by CI on every push; it does not finish on this 2 GB machine. |
 | `./gradlew assembleRelease` | Not run for the thirteen. R8 needs more memory than this 2 GB machine has; the release workflow runs it. |
