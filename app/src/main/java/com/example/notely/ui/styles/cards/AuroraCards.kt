@@ -292,7 +292,7 @@ object HabitStreakCard : StyleCard {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = day.letter,
-                                color = if (day.done) tokens.acc else if (day.today) tokens.accent2 else tokens.chipText,
+                                color = if (day.done) tokens.acc else if (day.today) tokens.accent2 else HabitFutureInk,
                                 fontSize = 11.sp
                             )
                             Spacer(Modifier.height(4.dp))
@@ -307,9 +307,13 @@ object HabitStreakCard : StyleCard {
 
 data class HabitDay(val letter: String, val done: Boolean, val today: Boolean)
 
-private fun weekDays(data: NoteCardData): List<HabitDay> {
+/** The spec's future-day letter colour for habit streak. */
+val HabitFutureInk = Color(0xFF6F78A8)
+
+fun weekDays(data: NoteCardData): List<HabitDay> {
     val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val letter = SimpleDateFormat("EEEEE", Locale.getDefault())
+    // One letter per day, in the same order the week is drawn, so the row cannot overflow.
+    val letters = listOf("M", "T", "W", "T", "F", "S", "S")
     val calendar = Calendar.getInstance()
     val todayKey = format.format(calendar.time)
     // Start from Monday of the current week, so the row reads the same every day.
@@ -319,7 +323,7 @@ private fun weekDays(data: NoteCardData): List<HabitDay> {
     return List(7) { index ->
         val key = format.format(calendar.time)
         val day = HabitDay(
-            letter = letter.format(calendar.time),
+            letter = letters[index],
             done = data.meta.days.contains(key),
             today = key == todayKey
         )

@@ -33,6 +33,10 @@ data class EditorUiState(
     val style: Int = 0,
     /** The card style this note resolved to, so the editor can wear the same paper. */
     val cardStyle: String? = null,
+    /** The stored extra fields a few styles print, as JSON. */
+    val styleMeta: String? = null,
+    /** When the note was last saved, so a style that prints a date prints the right one. */
+    val updatedAt: Long = 0L,
     val pinned: Boolean = false,
     val loaded: Boolean = false,
     val wordCount: Int = 0,
@@ -83,9 +87,13 @@ class EditorViewModel @Inject constructor(
                         color = note.color,
                         style = note.style,
                         cardStyle = note.cardStyle,
+                        styleMeta = note.styleMeta,
+                        updatedAt = note.updatedAt,
                         pinned = note.pinned,
                         loaded = true
                     ).withCounts()
+                    persistedStyle = note.cardStyle
+                    persistedMeta = note.styleMeta
                 }
             }
         }
@@ -171,6 +179,12 @@ class EditorViewModel @Inject constructor(
 
     fun removeLabel(label: String) {
         _state.value = _state.value.copy(labels = _state.value.labels.filterNot { it.equals(label, ignoreCase = true) })
+        scheduleAutosave()
+    }
+
+    /** Writes the extra style fields, leaving the rest of the note alone. */
+    fun setStyleMeta(json: String?) {
+        _state.value = _state.value.copy(styleMeta = json)
         scheduleAutosave()
     }
 
@@ -347,6 +361,10 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    /** What the note's style fields were when it was loaded, so a save only writes a change. */
+    private var persistedStyle: String? = null
+    private var persistedMeta: String? = null
+
     private suspend fun persist() {
         val s = _state.value
         if (!s.loaded) return
@@ -359,6 +377,14 @@ class EditorViewModel @Inject constructor(
             style = s.style,
             labels = s.labels
         )
+        if (s.cardStyle != persistedStyle) {
+            repository.setCardStyle(noteId, s.cardStyle)
+            persistedStyle = s.cardStyle
+        }
+        if (s.styleMeta != persistedMeta) {
+            repository.setStyleMeta(noteId, s.styleMeta)
+            persistedMeta = s.styleMeta
+        }
         // Post-edit sync. The request is unique work, so a burst of typing leaves one job behind.
         syncScheduler.requestImmediate()
     }

@@ -147,6 +147,8 @@ class NotesRepository @Inject constructor(
     /** Saves the card style chosen by hand, or clears it so the app decides again. */
     suspend fun setCardStyle(id: String, styleId: String?) = mutate(id) { it.copy(cardStyle = styleId) }
 
+    suspend fun setStyleMeta(id: String, json: String?) = mutate(id) { it.copy(styleMeta = json) }
+
     private suspend fun mutate(id: String, block: (Note) -> Note) {
         val existing = dao.getById(id) ?: return
         val updated = block(existing.toDomain(json)).copy(updatedAt = System.currentTimeMillis())

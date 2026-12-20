@@ -119,82 +119,73 @@ read or write anything else in Drive, and the files do not appear in the Drive U
 
 ## Card styles
 
-A note's card is one of twelve, and they differ in shape, layout and typography, not in colour. Each
-style is its own component in `ui/cards/styles/`, behind the `NoteCardStyle` interface in
-`ui/cards/NoteCardContract.kt`; `AllCardStyles` in `ui/cards/NoteCard.kt` is the registry. Adding a
-thirteenth style is a new object plus one line in that list.
+A note's card is one of thirteen, and each style is a whole look: the card in the list and the page
+the editor writes on are drawn from one token set, so they cannot drift apart.
 
-| Style | What it draws |
-| --- | --- |
-| Bold pastel | Rounded pastel block, an icon coin, a category chip, date and checklist progress. Five pastel sets. |
-| Dark luxe | Near-black card, thin gold rule under an uppercase eyebrow, serif title, gold footer. |
-| Neo-brutalist | Hard black border, a solid offset block behind it, boxy tags. No blur anywhere. |
-| Paper note | A ruled sheet with a strip of tape over the top edge, tilted 1.6 degrees, alternating by position. |
-| Ticket | A stub with month, day and weekday, a perforated divider with notches cut out of it, and the note on the tear-off side. |
-| Terminal | Title bar with three dots and a filename, monospace body, a blinking block cursor. |
-| Frosted glass | Flat coloured circles under a translucent panel. No blur in the list: the translucent fill is the fallback. |
-| Editorial | Magazine page: masthead rule, serif headline, hairline, a real drop cap spanning two lines, reading time. |
-| Aurora dark | Deep navy with flat coloured glows, an outline chip, a checklist progress bar. |
-| Swiss minimal | White card, a large number, one hairline rule, a strict text column. |
-| Cover card | A decorated header band with a ring, a circle and an icon tile, and a plain body underneath. |
-| Jewel tones | Small dense tiles in emerald, sapphire, amethyst or ruby. A note's own colour picks the jewel. |
+Every style is a `StyleTokens` value in `ui/styles/StyleCatalog.kt`: base colour, ink, accents, radii,
+padding, title/body/eyebrow sizes, chip and panel fills, the hint and caret colours, and the
+decoration (blobs, glows, moon and stars, spine, top rule, notches) with its positions. The card
+component for each family lives in `ui/styles/cards/`, behind the `StyleCard` interface in
+`ui/styles/CardContract.kt`; `StyleCards.all` in `ui/styles/StyleCardHost.kt` is the registry. The
+backdrop is drawn once, in `ui/styles/StyleBackdrop.kt`, clipped to the card's own rounded rect, and
+scaled by `BackdropScale` so the editor gets the same shapes at its larger size.
 
-Every card is presentation only. `NoteCardData` in `ui/cards/NoteCardContract.kt` is the whole of
-what a card can see: title, preview, category, tags, date, pinned, locked, checklist progress,
-attachment hint, word count, day of month, position, selection, and the note's colour. The cards
-never touch the database, a repository or a view model.
+| Style | Card | Editor |
+| --- | --- | --- |
+| Frosted glass | Flat coloured circles under a translucent panel, category and icon on top, checklist rows under the title. | The same backdrop with one large glass panel holding title and body. |
+| Glass dawn | Big time header, an evening/morning chip, checklist inside the glass panel. | Full-size backdrop, tappable time header, checklist as the primary surface, free text below it. |
+| Glass voice | Glass panel with a play circle, a twelve-bar waveform, elapsed and total time. | Player at the top, then title and transcript in the same panel. |
+| Editorial magazine | Masthead rule, serif headline, drop cap spanning two lines, reading time. | Cream page, serif type, the accent rule at the top. The drop cap stays on the card. |
+| Book review | Paper page, serif title, star rating, a short review body, a byline rule. | The same paper and serif ink, rating row above the text. |
+| Aurora dark | Deep navy with flat coloured glows, outline chip, checklist progress bar. | Navy page, the same glows, translucent panel. |
+| Aurora ring | A progress ring beside the title and a goal label. | The ring scaled up beside the header, body under it. |
+| Dream journal | Night sky, moon and stars, a sleep-duration chip. | The same sky and moon, chip on its own row under the eyebrow. |
+| Habit streak | A week of single letters, today filled, with a streak count. | The same week row above the writing area. |
+| Terminal | Title bar with three dots and a filename, monospace body, block cursor. | Dark green page, monospace throughout, green headings and field borders. |
+| Logcat | Level tags, timestamps and a monospace message column. | The same tag row and monospace body. |
+| Ticket | Month, day and weekday on a green stub, a perforated divider with notches, the note on the tear-off side. | The stub and the punched divider are drawn by the editor too. |
+| Boarding pass | Airline header, from/to codes with city names, a dashed route line, gate, date, time and a barcode. | The same header and route, the gate/date/time line, then the writing area and barcode. |
 
-**How a note gets its style.** `ui/cards/CardStyle.kt` holds the rules. In automatic mode the first
-label is read as the category (Ideas, Work, Travel, Code, Journal and so on), a note carrying its
-own palette colour gets a Jewel tone, and anything else gets a style chosen from a hash of the note
-id, so the same note always looks the same. A style picked by hand always wins. Settings can also
-put every note on one style.
+Every card is presentation only. `NoteCardData` in `ui/styles/CardContract.kt` is the whole of what a
+card can see: title, preview, category, tags, date, pinned, locked, checklist progress, attachment
+hint, word count, day of month, position in its category, selection, the style's meta (airport codes
+and cities, gate, date, time, sleep duration, rating, streak) and the note's own colour. Cards never
+touch the database, a repository or a view model.
 
-**Notely has no lock and no attachments.** The card contract has both slots and every card renders
-them, but nothing sets them today, so no card shows a lock or hides its body. Adding a real lock is a
-feature, not a restyle.
+**How a note gets its style.** `cardStyle` is a nullable id on the note. When it is null,
+`domain/StyleMapping.kt` reads the note's first label as a category (Travel, Daily plan, Essays,
+Reading, Work, Goals, Dreams, Habits, Code, Debug, Reminders, Flights, plus Arabic equivalents) and
+picks the matching style; a note with an audio attachment becomes Glass voice; anything else gets a
+style chosen from a hash of the note id, so the same note always looks the same. A style picked by
+hand always wins. Settings can put every note on one style, and the list can run one or two columns.
 
-**The old five styles are dormant.** The `style` column stays in the database untouched; no row is
-rewritten. Cards ignore it. A note written before this build therefore looks the way the app chooses
-for it, not the way its old Classic or Paper said.
+**Nothing else was removed.** The old five palette colours and the twelve old card styles are gone,
+with their components, their gallery screen and their tests. No other feature was touched: notes,
+checklists, labels, search, pin, archive, trash, templates, the AI action and sync behave exactly as
+before. `styleMeta` is an added nullable column; `style` stays in the database untouched.
 
-**Schema.** The card style is a nullable `cardStyle` column added in schema 3 with
-`NotelyDatabase.MIGRATION_2_3`. Existing rows keep every field and get null, which means "the app
-decides". `CardStyleMigrationTest` opens a real schema-2 database with three notes in it (one
-carrying an old style value, one archived, one trashed with a checklist), upgrades it through the
-shipped migration, and checks that every field survived, that no note was given a style behind his
-back, and that a note with an old style still opens, edits and saves a new card style.
+**Schema.** `NotelyDatabase` is version 4. `MIGRATION_3_4` adds `styleMeta` and nulls any `cardStyle`
+that is not one of the thirteen ids. `StyleMigrationTest` opens a real schema-3 database with three
+notes in it (one carrying an unknown style id, one archived, one trashed with a checklist), upgrades
+it through the shipped migration and checks that every field survived, that the unknown style came
+back null, and that the note still opens, edits and saves a style and its meta.
 
 **Accessibility.** Each card exposes one content description: title, category, date, and pinned,
-locked or selected. Titles clamp at two lines and bodies at three, except Swiss and Jewel at two.
-Selection draws an outline and a check badge at the leading corner on top of whatever the style drew.
+locked or selected. Selection draws an outline and a check badge at the top end of full-bleed
+headers, so it never covers the header text.
 
 ## The editor wears the card style
 
-Opening a note does not drop the style at the list. `ui/editor/EditorSkin.kt` maps every card style to
-the paper and ink the editor writes on: the surface colour, the title and body ink, the typeface
-(sans, serif or mono), the title and body sizes, and the frame the style asks for.
+Opening a note does not drop the style at the list. `ui/editor/EditorShell.kt` is the one frame the
+editor draws: the style's backdrop, its furniture (the ticket stub and punched divider, the boarding
+pass header and route), and its header row. `ui/editor/EditorSkin.kt` turns the tokens into the page
+and ink the fields use. The debug gallery renders the same shell, so a picture of a style and the
+screen a reader sees come from one composable.
 
-| Style | Editor |
-| --- | --- |
-| Bold pastel | The pastel surface with its own dark ink; a note on the default colour gets a pastel set. |
-| Dark luxe | Near-black page, serif title, gold accents, thin gold border. |
-| Neo-brutalist | The pastel fill with a hard black border. No offset block: it would fight the layout. |
-| Paper note | Ruled paper, serif type, rules behind the writing only. |
-| Ticket | The white ticket body with its green ink and dark green top bar. The stub stays on the card. |
-| Terminal | Dark green page, monospace throughout, green headings and field borders. |
-| Frosted glass | The coloured backdrop with its circles at the corners and a glass panel over the writing. |
-| Editorial | Cream page, serif type, the accent rule at the top. The drop cap stays on the card. |
-| Aurora dark | Navy page with the glow circles and a translucent panel. |
-| Swiss minimal | White page, black ink, the red accent. The big number stays on the card. |
-| Cover card | White page with the variant's ink and its header colour as the top bar. The header band stays on the card. |
-| Jewel tones | The jewel's fill, border and ink. |
-
-Three rules hold for every one of them. The ink is chosen with the same contrast function the cards
-use, so text never falls below the ratio the spec sets. The toolbar does not move and nothing is
-pinned over the writing area, so it stays reachable with the keyboard up. And the editor only changes
-what it draws: autosave, undo and redo, checklists, labels, the AI action, pin and archive behave
-exactly as before.
+Three rules hold for every one of them. The ink is chosen from the style's tokens and checked with
+the same contrast helpers the cards use. The toolbar does not move and nothing is pinned over the
+writing area, so it stays reachable with the keyboard up. And the editor only changes what it draws:
+autosave, undo and redo, checklists, labels, the AI action, pin and archive behave exactly as before.
 
 ## UI tests
 
@@ -216,40 +207,41 @@ On a small machine run one class at a time; the Robolectric JVM is the largest t
 | --- | --- |
 | `ScreenRenderTest` | The notes list renders a note that exists in the database. |
 | `NavigationUiTest` | The drawer opens from the notes screen and every destination exists on a fresh install with counts at zero; after an upgrade the counts are right and Archive and Trash hold the notes an older build put there. |
-| `EditorPaletteUiTest` | The pencil opens the sheet; a swatch tap moves the ring and reaches the note; Done commits and the colour survives reopening through a new view model; every style can be picked and sticks. |
 | `ArchiveTrashUiTest` | An archived row from an older build appears and unarchives; a trashed row appears and restores; delete forever waits for the button; a note trashed forty days ago is still there when the trash is opened; Empty trash asks first and Cancel keeps everything. |
-| `StylePreviewTest` | Renders all five old palette styles together in light and dark. |
-| `CardGalleryUiTest` | Renders all twelve card styles in light and dark, one screenshot per style, and drives the card style picker and the full style screen. |
-| `EditorStyleRenderTest` | Renders the editor in six card styles, light and dark, so the page, the ink, the placeholders and the footer can be checked by eye against the card. |
+| `StylePairGalleryTest` | Renders all thirteen styles as card and editor side by side in light and dark: 26 screenshots. |
+| `EditorScreenRenderTest` | Drives the real editor screen in five styles and writes a screenshot of each. |
+| `StyleMappingTest` | The category rules, the Arabic labels, audio to Glass voice, a hand-picked style winning, and the hash fallback being stable. |
+| `StyleMigrationTest` | A real schema-3 database upgrades to 4 with every field intact and an unknown style nulled. |
 
 ## What was run, and what it said
 
 | Check | Result |
 | --- | --- |
-| `./gradlew assembleDebug` | **passed**. `app/build/outputs/apk/debug/app-debug.apk`, 18,681,238 bytes (17.8 MB), sha256 `3f4dd45e083855ab2a020114daa29a13f3edc3f1b4ca4b5a6db3fe24cc96cf34`, built from commit `dda7008`. |
-| `aapt2 dump badging` on that APK | package `com.example.notely`, label "Notely", versionCode 6, versionName 0.6, minSdk 26, targetSdk 35 |
-| `aapt2 dump permissions` on that APK | INTERNET and ACCESS_NETWORK_STATE from this app, plus WAKE_LOCK, RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which WorkManager adds for the 15 minute sync, and AndroidX's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. Nothing else, and still no biometrics. |
-| `./gradlew testDebugUnitTest` | **passed**, 79 tests, 0 failures: 62 unit tests plus 17 UI tests that render and drive the real screens (see above). The unit tests cover Room DAO (active/archived/trash filtering, pinned ordering, search across title/body/labels, pending-sync query, purge cutoff, checklist and label round trip), the note model, every AI prompt template, the style contrast matrix (5 styles x 12 colours x light and dark), the schema 1 to 2 migration against a real schema-1 database, the template content, the merge rules on their own, and the sync engine end to end against a real Room database and a fake Drive (first sync both ways, no duplicates, both conflict directions, tombstones in both directions, delete-push, the change feed on the second run, one note failing without stopping the rest, a rate-limited run, and an unconfigured build doing nothing) |
-| `./gradlew lintDebug` | **passed**, 0 errors, 13 warnings, none of them suppressed: 5 UseKtx suggestions, 3 NewerVersionAvailable (alpha versions lint suggests but would not build here), 2 missing monochrome launcher icons, a redundant activity label, targetSdk 35 while the latest is higher, and one obsolete SDK check. |
-| `./gradlew assembleRelease -Pnotely.skipShrink=true` | **passed**, signed with the release key. `app/build/outputs/apk/release/app-release.apk`, 13,626,452 bytes, sha256 `f0dee2443a246d957807049468e9086a58721aae8b6afb464db3a853a57b306a`, certificate SHA-1 `02:FE:38:19:94:11:3A:16:8D:65:22:E0:4D:66:9F:80:61:60:92:AD`. Not minified: R8 does not finish on this 2 GB machine, so this APK is built with shrinking off. The committed config keeps shrinking on. |
+| `./gradlew assembleDebug` | **passed** for 0.10 (the build before the thirteen): `app/build/outputs/apk/debug/app-debug.apk`, 18,828,816 bytes, sha256 `56a8abaa36081e75c1701a01021ef05c30aac018008e358fb86dcf14f525c5ec`. The thirteen ship as 0.11, built and published by the workflow in `.github/workflows/build-debug.yml`. |
+| `./gradlew testDebugUnitTest` | **passed**, 61 tests, 0 failures, on the thirteen-style code. The unit tests cover Room DAO behaviour, the note model, every AI prompt template, the style mapping rules, the schema 3 to 4 migration against a real database, the merge rules, and the sync engine end to end against a real Room database and a fake Drive. The UI tests render and drive the real screens. |
+| `./gradlew lintDebug` | Last full result before the thirteen: **passed**, 0 errors, 13 warnings, none suppressed. Lint is run by CI on every push; it does not finish on this 2 GB machine. |
+| `./gradlew assembleRelease` | Not run for the thirteen. R8 needs more memory than this 2 GB machine has; the release workflow runs it. |
 
-Installed on a phone: 0.5 was installed and tested by hand, which is where the missing Archive and Trash screens came from. 0.6 has not been run on a device yet.
+Installed on a phone: 0.5 was installed and tested by hand, which is where the missing Archive and
+Trash screens came from. Nothing since has been run on a device.
 
 ## Not done yet
 
-- Unit tests for the sync conflict logic and AI response parsing (milestone 5).
-- A minified release APK: R8 needs more memory than the 2 GB build machine has. The release APK built here is signed but unshrunk; CI produces the shrunk one.
+- A minified release APK built locally: R8 needs more memory than the 2 GB build machine has. CI
+  produces the shrunk build.
+- The old-style to new-style mapping: notes carrying one of the removed twelve styles come back with
+  no style and the app chooses for them. Mapping each old id to its nearest new style is a small job
+  and it is not built.
 
 ## Layout
 
 ```
-app/src/main/assets/                     (nothing yet)
 app/src/main/java/com/example/notely/
   NotelyApp.kt        Hilt application, WorkManager configuration
   MainActivity.kt     single activity, navigation
-  domain/             Note, ChecklistItem, NoteColor, NoteStyle and NoteAppearance (colours and
-                      contrast), NoteTemplates, NoteSort, AppSettings, ThemePreset
-  data/local/         Room entity, DAO, database
+  domain/             Note, ChecklistItem, NoteStyleId, StyleMapping, StyleMetaJson, NoteTemplates,
+                      NoteSort, AppSettings
+  data/local/         Room entity, DAO, database (schema 4)
   data/repository/    NotesRepository, the only writer to Room
   data/settings/      DataStore settings
   ai/                 PromptTemplates, GeminiClient (streaming)
@@ -258,7 +250,11 @@ app/src/main/java/com/example/notely/
   sync/auth/          Credential Manager sign-in and the Drive scope
   util/               SecureKeyStore (Android Keystore)
   di/                 Hilt module
-  ui/theme/           Poppins typography, six presets, AMOLED, dynamic colour
-  ui/screens/         NotesList, Editor, Library (archive/trash), Settings
+  ui/theme/           Poppins typography, one accent, light and dark backgrounds
+  ui/styles/          StyleTokens, StyleCatalog (the thirteen), StyleBackdrop, CardContract,
+                      LogParser, StyleCardHost, cards/ (the five card families)
+  ui/editor/          EditorShell (the one frame), EditorSkin, EditorHeader, EditorPreview
+  ui/screens/         NotesList, Editor, Library (archive/trash), Settings, StyleGalleryPair,
+                      CardStylePickerSheet
   vm/                 NotesViewModel, EditorViewModel, SettingsViewModel
 ```

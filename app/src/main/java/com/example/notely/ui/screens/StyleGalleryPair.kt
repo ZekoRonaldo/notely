@@ -69,7 +69,12 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
         "book_review" -> StyleMeta(author = "A. Writer", rating = 4, page = "142")
         "aurora_ring" -> StyleMeta(percent = 64)
         "dream_journal" -> StyleMeta(sleepMinutes = 440)
-        "habit_streak" -> StyleMeta(days = listOf("2026-12-14", "2026-12-15", "2026-12-16"))
+        "habit_streak" -> StyleMeta(
+            days = (0..2).map {
+                java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    .format(java.util.Date(System.currentTimeMillis() - it * 86_400_000L))
+            }
+        )
         "boarding_pass" -> StyleMeta(
             fromCode = "CAI",
             fromCity = "Cairo",
@@ -79,7 +84,6 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
             date = "24 Dec",
             time = "06:40"
         )
-        "glass_dawn" -> StyleMeta(period = "Morning")
         else -> StyleMeta()
     }
     val category = when (tokens.id) {

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
@@ -103,6 +104,24 @@ fun EditorScreen(
     // The editor wears the note's style: same paper, same ink, same typeface, same header.
     val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
     val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
+    val metaFields = com.example.notely.domain.StyleMetaJson.decode(state.styleMeta)
+    val meta = com.example.notely.ui.styles.StyleMeta(
+        author = metaFields.author,
+        rating = metaFields.rating,
+        page = metaFields.page,
+        percent = metaFields.percent,
+        sleepMinutes = metaFields.sleep,
+        days = metaFields.days,
+        period = metaFields.period,
+        fromCode = metaFields.fromCode,
+        fromCity = metaFields.fromCity,
+        toCode = metaFields.toCode,
+        toCity = metaFields.toCity,
+        gate = metaFields.gate,
+        date = metaFields.date,
+        time = metaFields.time
+    )
+    val editorUpdatedAt = if (state.updatedAt > 0L) state.updatedAt else System.currentTimeMillis()
     val scroll = rememberScrollState()
 
     DisposableEffect(Unit) {
@@ -182,45 +201,44 @@ fun EditorScreen(
             }
         }
     ) { padding ->
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            // The card's own decoration, enlarged and fixed behind the scrolling content: it does
-            // not move or resize when the keyboard opens.
-            com.example.notely.ui.styles.StyleBackdrop(
-                tokens = tokens,
-                scale = com.example.notely.ui.styles.BackdropScale,
-                // The decoration starts under the top bar, so an icon never lands on a circle.
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding())
-            )
+        // One shell for every style: backdrop, the card's header and its furniture, then the fields.
+        com.example.notely.ui.editor.EditorShell(
+            tokens = tokens,
+            data = com.example.notely.ui.styles.NoteCardData(
+                id = state.id,
+                title = state.title,
+                body = state.body,
+                category = state.labels.firstOrNull(),
+                tags = state.labels,
+                updatedAt = editorUpdatedAt,
+                pinned = state.pinned,
+                locked = false,
+                checklistDone = state.checklist.count { it.checked },
+                checklistTotal = state.checklist.size,
+                hasAttachment = false,
+                wordCount = state.wordCount,
+                dayOfMonth = 1,
+                position = 0,
+                styleId = tokens.id,
+                meta = meta
+            ),
+            modifier = Modifier.padding(padding)
+        ) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(padding)
                     .verticalScroll(scroll)
-                    .padding(horizontal = 16.dp)
             ) {
-            com.example.notely.ui.editor.EditorHeader(
-                tokens = tokens,
-                data = com.example.notely.ui.styles.NoteCardData(
-                    id = state.id,
-                    title = state.title,
-                    body = state.body,
-                    category = state.labels.firstOrNull(),
-                    tags = state.labels,
-                    updatedAt = System.currentTimeMillis(),
-                    pinned = state.pinned,
-                    locked = false,
-                    checklistDone = state.checklist.count { it.checked },
-                    checklistTotal = state.checklist.size,
-                    hasAttachment = false,
-                    wordCount = state.wordCount,
-                    dayOfMonth = 1,
-                    position = 0,
-                    styleId = tokens.id
+            if (tokens.id == "boarding_pass") {
+                BoardingFields(
+                    meta = metaFields,
+                    onChange = { updated ->
+                        viewModel.setStyleMeta(com.example.notely.domain.StyleMetaJson.encode(updated))
+                    },
+                    tokens = tokens
                 )
-            )
-            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
+            }
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
@@ -600,6 +618,58 @@ private fun AiSheetContent(
                     TextButton(onClick = onClose) { Text("Close") }
                 }
             }
+        }
+    }
+}
+
+
+/** The boarding pass fields the editor can change: route, gate, date and time. */
+@Composable
+private fun BoardingFields(
+    meta: com.example.notely.domain.StyleMetaFields,
+    onChange: (com.example.notely.domain.StyleMetaFields) -> Unit,
+    tokens: com.example.notely.ui.styles.StyleTokens
+) {
+    @Composable
+    fun androidx.compose.foundation.layout.RowScope.field(
+        label: String,
+        value: String?,
+        change: (String) -> Unit
+    ) {
+        androidx.compose.material3.OutlinedTextField(
+            value = value.orEmpty(),
+            onValueChange = change,
+            label = { Text(label, fontSize = 12.sp) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = tokens.text, fontSize = 14.sp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedTextColor = tokens.text,
+                unfocusedTextColor = tokens.text,
+                focusedBorderColor = tokens.acc,
+                unfocusedBorderColor = tokens.chipBorder,
+                focusedLabelColor = tokens.acc,
+                unfocusedLabelColor = tokens.sub,
+                cursorColor = tokens.acc
+            ),
+            modifier = Modifier.weight(1f)
+        )
+    }
+    androidx.compose.foundation.layout.Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            field("From", meta.fromCode) { onChange(meta.copy(fromCode = it.ifBlank { null })) }
+            field("City", meta.fromCity) { onChange(meta.copy(fromCity = it.ifBlank { null })) }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            field("To", meta.toCode) { onChange(meta.copy(toCode = it.ifBlank { null })) }
+            field("City", meta.toCity) { onChange(meta.copy(toCity = it.ifBlank { null })) }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            field("Gate", meta.gate) { onChange(meta.copy(gate = it.ifBlank { null })) }
+            field("Date", meta.date) { onChange(meta.copy(date = it.ifBlank { null })) }
+            field("Time", meta.time) { onChange(meta.copy(time = it.ifBlank { null })) }
         }
     }
 }

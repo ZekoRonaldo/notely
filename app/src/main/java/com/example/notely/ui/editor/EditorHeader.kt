@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -94,7 +95,7 @@ fun EditorHeader(
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = data.meta.period ?: "Morning",
+                text = data.meta.period ?: com.example.notely.ui.styles.cards.periodOf(data.updatedAt),
                 color = tokens.chipText,
                 fontSize = 13.sp,
                 modifier = Modifier
@@ -120,7 +121,7 @@ fun EditorHeader(
                     contentAlignment = Alignment.Center
                 ) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Filled.Star,
+                        androidx.compose.material.icons.Icons.Filled.PlayArrow,
                         contentDescription = null,
                         tint = tokens.base,
                         modifier = Modifier.size(20.dp)
@@ -228,19 +229,32 @@ fun EditorHeader(
             }
         }
 
-        "dream_journal" -> Row(
-            modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "DREAM JOURNAL",
-                color = tokens.eyebrowColor,
-                fontSize = tokens.eyebrowSize,
-                letterSpacing = 1.sp,
-                fontWeight = FontWeight.Medium
-            )
+        "dream_journal" -> Column {
+            Row(
+                modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "DREAM JOURNAL",
+                    color = tokens.eyebrowColor,
+                    fontSize = tokens.eyebrowSize,
+                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (data.pinned) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = tokens.text,
+                        modifier = Modifier.size(14.dp)
+                    )
+                } else {
+                    Spacer(Modifier.size(46.dp))
+                }
+            }
             data.meta.sleepMinutes?.let { minutes ->
+                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Slept ${minutes / 60}h ${minutes % 60}m",
                     color = tokens.chipText,
@@ -273,23 +287,16 @@ fun EditorHeader(
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { index, letter ->
+                // The same week the card draws: one calculation, so the two cannot disagree.
+                com.example.notely.ui.styles.cards.weekDays(data).forEach { day ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = letter,
-                            color = if (index < 3) tokens.acc else tokens.chipText,
+                            text = day.letter,
+                            color = if (day.done) tokens.acc else if (day.today) tokens.accent2 else com.example.notely.ui.styles.cards.HabitFutureInk,
                             fontSize = 12.sp
                         )
                         Spacer(Modifier.height(6.dp))
-                        HabitDot(
-                            day = com.example.notely.ui.styles.cards.HabitDay(
-                                letter = letter,
-                                done = index < 3,
-                                today = index == 3
-                            ),
-                            tokens = tokens,
-                            size = 40.dp
-                        )
+                        HabitDot(day = day, tokens = tokens, size = 40.dp)
                     }
                 }
             }
@@ -429,27 +436,24 @@ fun EditorPreview(
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = data.meta.fromCode ?: "---",
-                            color = tokens.text,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        com.example.notely.ui.styles.cards.Plane(
-                            Color(0xFF185FA5),
-                            Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = data.meta.toCode ?: "---",
-                            color = tokens.text,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    RouteRow(tokens, data)
+                    Spacer(Modifier.height(12.dp))
+                    com.example.notely.ui.styles.cards.DashedLine(
+                        color = Color(0xFFB5D4F4),
+                        modifier = Modifier.fillMaxWidth().height(2.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = listOfNotNull(
+                            data.meta.gate?.let { "Gate $it" },
+                            data.meta.date,
+                            data.meta.time
+                        ).joinToString(" \u00B7 "),
+                        color = Color(0xFF185FA5),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(12.dp))
                 } else {
                     EditorHeader(tokens, data)

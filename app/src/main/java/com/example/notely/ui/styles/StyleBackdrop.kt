@@ -54,7 +54,7 @@ fun StyleBackdrop(
                 // saturated colour measures about 2.5 to 1. Each circle is moved out along its own
                 // corner until it clears the panel's text rect, so it reads as edge decoration and
                 // every word stays on the glass. Size and colour are exactly as written.
-                val push = blobRadius * 0.35f
+                val push = blobRadius * if (tokens.family == StyleFamily.AURORA) 0.75f else 0.35f
                 val center = when (blob.anchor) {
                     BlobAnchor.TOP_START -> Offset(
                         blob.dx.toPx() * scale * 0.4f - push,

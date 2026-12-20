@@ -47,7 +47,7 @@ object StyleCatalog {
         bodySize = 14.sp,
         bodyLineHeight = 21.sp,
         eyebrowSize = 12.sp,
-        eyebrowColor = Color(0xD9FFFFFF),
+        eyebrowColor = Color(0xE0FFFFFF),
         hint = Color(0x8CFFFFFF),
         caret = White,
         selection = Color(0x59FFFFFF),
@@ -56,7 +56,7 @@ object StyleCatalog {
         decoration = Decoration(
             blobs = listOf(
                 Blob(Color(0xFFD4537E), 170.dp, BlobAnchor.TOP_END, dx = (-50).dp, dy = (-40).dp),
-                Blob(Color(0xFF378ADD), 140.dp, BlobAnchor.BOTTOM_START, dx = (-60).dp, dy = (-30).dp),
+                Blob(Color(0xFF378ADD), 140.dp, BlobAnchor.BOTTOM_START, dx = (-95).dp, dy = (-20).dp),
                 Blob(Color(0xFFEF9F27), 90.dp, BlobAnchor.BOTTOM_END, dx = (-50).dp, dy = (-20).dp)
             )
         ),
@@ -100,7 +100,7 @@ object StyleCatalog {
             blobs = listOf(
                 Blob(Color(0xFFEF9F27), 180.dp, BlobAnchor.TOP_START, dx = (-70).dp, dy = (-40).dp),
                 Blob(Color(0xFFD4537E), 150.dp, BlobAnchor.TOP_END, dx = (-60).dp, dy = 20.dp),
-                Blob(Color(0xFFFAC775), 110.dp, BlobAnchor.BOTTOM_START, dx = 90.dp, dy = (-40).dp)
+                Blob(Color(0xFFFAC775), 110.dp, BlobAnchor.BOTTOM_END, dx = (-50).dp, dy = (-40).dp)
             )
         ),
         editorTitleSize = 20.sp,
@@ -142,8 +142,8 @@ object StyleCatalog {
         decoration = Decoration(
             blobs = listOf(
                 Blob(Color(0xFF5DCAA5), 170.dp, BlobAnchor.TOP_END, dx = (-60).dp, dy = (-40).dp),
-                Blob(Color(0xFF378ADD), 140.dp, BlobAnchor.BOTTOM_START, dx = (-60).dp, dy = (-30).dp),
-                Blob(Color(0xFFAFA9EC), 80.dp, BlobAnchor.FREE, x = 60.dp, y = 30.dp)
+                Blob(Color(0xFF378ADD), 140.dp, BlobAnchor.BOTTOM_START, dx = (-95).dp, dy = (-20).dp),
+                Blob(Color(0xFFAFA9EC), 80.dp, BlobAnchor.BOTTOM_END, dx = (-30).dp, dy = (-95).dp)
             )
         ),
         editorTitleSize = 24.sp,

@@ -77,7 +77,7 @@ fun NoteCard(
             )
             Box(
                 Modifier
-                    .align(Alignment.TopStart)
+                    .align(if (data.styleId in fullBleedHeader) Alignment.TopEnd else Alignment.TopStart)
                     .padding(8.dp)
                     .size(22.dp)
                     .background(tokens.acc, CircleShape),
@@ -93,6 +93,9 @@ fun NoteCard(
         }
     }
 }
+
+/** The styles whose header runs to the very edge, where a badge at the start would sit on text. */
+private val fullBleedHeader = setOf("boarding_pass", "terminal", "logcat")
 
 /** The check on the badge reads against the accent, whatever the accent is. */
 fun readableBadgeInk(accent: Color): Color = Color(Ink.readableOn(Ink.argb(accent)))

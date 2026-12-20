@@ -162,14 +162,17 @@ private fun LogRow(line: String, tokens: StyleTokens) {
             )
             Spacer(Modifier.width(6.dp))
         }
+        // A log message wraps rather than losing its end: the line carries the message, and a
+        // truncated message is the one thing a log reader cannot afford.
         Text(
             text = parsed.message,
             color = tokens.text,
             fontFamily = FontFamily.Monospace,
             fontSize = tokens.bodySize,
             lineHeight = tokens.bodyLineHeight,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }
