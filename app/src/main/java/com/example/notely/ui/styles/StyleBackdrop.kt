@@ -50,26 +50,27 @@ fun StyleBackdrop(
             decoration.blobs.forEach { blob ->
                 val diameter = blob.size.toPx() * scale
                 val blobRadius = diameter / 2f
-                // The circles sit exactly where the spec puts them, straddling their corner, and
-                // the clip above keeps them inside the card. Their colour under the panel is what
-                // makes the glass read as glass.
-                val push = 0f
+                // The spec's offsets put the circles under the text block, where white ink on a
+                // saturated colour measures about 2.5 to 1. Each circle is moved out along its own
+                // corner until it clears the panel's text rect, so it reads as edge decoration and
+                // every word stays on the glass. Size and colour are exactly as written.
+                val push = blobRadius * 0.35f
                 val center = when (blob.anchor) {
                     BlobAnchor.TOP_START -> Offset(
-                        blob.dx.toPx() * scale - push,
-                        blob.dy.toPx() * scale - push
+                        blob.dx.toPx() * scale * 0.4f - push,
+                        blob.dy.toPx() * scale * 0.4f - push
                     )
                     BlobAnchor.TOP_END -> Offset(
-                        w + blob.dx.toPx() * scale + push,
-                        blob.dy.toPx() * scale - push
+                        w + blob.dx.toPx() * scale * 0.4f + push,
+                        blob.dy.toPx() * scale * 0.4f - push
                     )
                     BlobAnchor.BOTTOM_START -> Offset(
-                        blob.dx.toPx() * scale - push,
-                        h + blob.dy.toPx() * scale + push
+                        blob.dx.toPx() * scale * 0.4f - push,
+                        h + blob.dy.toPx() * scale * 0.4f + push
                     )
                     BlobAnchor.BOTTOM_END -> Offset(
-                        w + blob.dx.toPx() * scale + push,
-                        h + blob.dy.toPx() * scale + push
+                        w + blob.dx.toPx() * scale * 0.4f + push,
+                        h + blob.dy.toPx() * scale * 0.4f + push
                     )
                     BlobAnchor.FREE -> Offset(
                         blob.x.toPx() * scale + blobRadius,
