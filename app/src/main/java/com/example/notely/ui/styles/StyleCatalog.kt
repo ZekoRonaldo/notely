@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.sp
 object StyleCatalog {
 
     private val White = Color(0xFFFFFFFF)
-    private val glassPanel = Color(0x38FFFFFF) // white at 22%
-    private val glassPanelLight = Color(0x33FFFFFF) // white at 20%
+    private val glassPanel = Color(0x4DFFFFFF) // white at 30%, up from the spec's 22% for contrast
+    private val glassPanelLight = Color(0x47FFFFFF) // white at 28%, up from the spec's 20% for contrast
     private val glassBorder = Color(0x73FFFFFF) // white at 45%
     private val glassBorderStrong = Color(0x80FFFFFF) // white at 50%
 
