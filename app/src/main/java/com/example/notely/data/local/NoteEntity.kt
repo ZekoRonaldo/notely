@@ -31,6 +31,8 @@ data class NoteEntity(
     val cardStyle: String? = null,
     /** Added in schema 4. JSON for the small extra fields some styles print. */
     val styleMeta: String? = null,
+    /** Added in schema 7. JSON for the note's formatting; null means plain text. */
+    val richSpans: String? = null,
     val labels: String,
     val pinned: Boolean,
     val archived: Boolean,
@@ -53,6 +55,7 @@ data class NoteEntity(
         style = style,
         cardStyle = cardStyle,
         styleMeta = styleMeta,
+        richSpans = richSpans,
         labels = labels.split(",").map { it.trim() }.filter { it.isNotEmpty() },
         pinned = pinned,
         archived = archived,
@@ -78,6 +81,7 @@ data class NoteEntity(
             style = note.style,
             cardStyle = note.cardStyle,
             styleMeta = note.styleMeta,
+            richSpans = note.richSpans,
             labels = note.labels.joinToString(","),
             pinned = note.pinned,
             archived = note.archived,

@@ -36,8 +36,14 @@ data class Note(
     val style: Int = 0,
     /** One of the thirteen style ids, or null when the app chooses. */
     val cardStyle: String? = null,
-    /** JSON for the few extra fields a style prints: a book's author, a route, a sleep time. */
+    /** JSON for the few extra fields a style prints: a book's author, a rating, a week of days. */
     val styleMeta: String? = null,
+    /**
+     * JSON for the note's formatting, schema 1, or null when the note is plain text. The characters
+     * live in [body]; this only says how they are drawn, so search, sync and previews keep reading
+     * [body] exactly as before.
+     */
+    val richSpans: String? = null,
     val labels: List<String>,
     val pinned: Boolean,
     val archived: Boolean,
