@@ -237,11 +237,18 @@ fun SettingsScreen(
 
                 !sync.signedIn -> {
                     Text(
-                        text = "Signed out. Sign in to keep your notes in your own Google Drive, inside the app's private folder.",
+                        text = if (sync.email != null) {
+                            "Signed in as $sync.email before. Google asks for a fresh sign-in every seven days" +
+                                " while this app is in testing, so this is the normal re-sign-in, not a failure."
+                        } else {
+                            "Signed out. Sign in to keep your notes in your own Google Drive, inside the app's private folder."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = onSignIn) { Text("Sign in with Google") }
+                    Button(onClick = onSignIn) {
+                        Text(if (sync.email != null) "Sign in again" else "Sign in with Google")
+                    }
                 }
 
                 else -> {

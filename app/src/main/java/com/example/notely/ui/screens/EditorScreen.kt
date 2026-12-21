@@ -112,14 +112,7 @@ fun EditorScreen(
         percent = metaFields.percent,
         sleepMinutes = metaFields.sleep,
         days = metaFields.days,
-        period = metaFields.period,
-        fromCode = metaFields.fromCode,
-        fromCity = metaFields.fromCity,
-        toCode = metaFields.toCode,
-        toCity = metaFields.toCity,
-        gate = metaFields.gate,
-        date = metaFields.date,
-        time = metaFields.time
+        period = metaFields.period
     )
     val editorUpdatedAt = if (state.updatedAt > 0L) state.updatedAt else System.currentTimeMillis()
     val scroll = rememberScrollState()
@@ -229,16 +222,6 @@ fun EditorScreen(
                     .fillMaxSize()
                     .verticalScroll(scroll)
             ) {
-            if (tokens.id == "boarding_pass") {
-                BoardingFields(
-                    meta = metaFields,
-                    onChange = { updated ->
-                        viewModel.setStyleMeta(com.example.notely.domain.StyleMetaJson.encode(updated))
-                    },
-                    tokens = tokens
-                )
-                androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
-            }
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
@@ -623,53 +606,3 @@ private fun AiSheetContent(
 }
 
 
-/** The boarding pass fields the editor can change: route, gate, date and time. */
-@Composable
-private fun BoardingFields(
-    meta: com.example.notely.domain.StyleMetaFields,
-    onChange: (com.example.notely.domain.StyleMetaFields) -> Unit,
-    tokens: com.example.notely.ui.styles.StyleTokens
-) {
-    @Composable
-    fun androidx.compose.foundation.layout.RowScope.field(
-        label: String,
-        value: String?,
-        change: (String) -> Unit
-    ) {
-        androidx.compose.material3.OutlinedTextField(
-            value = value.orEmpty(),
-            onValueChange = change,
-            label = { Text(label, fontSize = 12.sp) },
-            singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = tokens.text, fontSize = 14.sp),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedTextColor = tokens.text,
-                unfocusedTextColor = tokens.text,
-                focusedBorderColor = tokens.acc,
-                unfocusedBorderColor = tokens.chipBorder,
-                focusedLabelColor = tokens.acc,
-                unfocusedLabelColor = tokens.sub,
-                cursorColor = tokens.acc
-            ),
-            modifier = Modifier.weight(1f)
-        )
-    }
-    androidx.compose.foundation.layout.Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field("From", meta.fromCode) { onChange(meta.copy(fromCode = it.ifBlank { null })) }
-            field("City", meta.fromCity) { onChange(meta.copy(fromCity = it.ifBlank { null })) }
-        }
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field("To", meta.toCode) { onChange(meta.copy(toCode = it.ifBlank { null })) }
-            field("City", meta.toCity) { onChange(meta.copy(toCity = it.ifBlank { null })) }
-        }
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            field("Gate", meta.gate) { onChange(meta.copy(gate = it.ifBlank { null })) }
-            field("Date", meta.date) { onChange(meta.copy(date = it.ifBlank { null })) }
-            field("Time", meta.time) { onChange(meta.copy(time = it.ifBlank { null })) }
-        }
-    }
-}

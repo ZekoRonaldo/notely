@@ -26,14 +26,7 @@ data class StyleMeta(
     val percent: Int? = null,
     val sleepMinutes: Int? = null,
     val days: List<String> = emptyList(),
-    val period: String? = null,
-    val fromCode: String? = null,
-    val fromCity: String? = null,
-    val toCode: String? = null,
-    val toCity: String? = null,
-    val gate: String? = null,
-    val date: String? = null,
-    val time: String? = null
+    val period: String? = null
 )
 
 /**

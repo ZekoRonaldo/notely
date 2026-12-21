@@ -27,7 +27,6 @@ class StyleMappingTest {
         assertEquals(NoteStyleId.TERMINAL, StyleMapping.automatic(listOf("Code"), false, "a"))
         assertEquals(NoteStyleId.LOGCAT, StyleMapping.automatic(listOf("Debug"), false, "a"))
         assertEquals(NoteStyleId.TICKET, StyleMapping.automatic(listOf("Reminders"), false, "a"))
-        assertEquals(NoteStyleId.BOARDING_PASS, StyleMapping.automatic(listOf("Flights"), false, "a"))
     }
 
     @Test
@@ -49,7 +48,7 @@ class StyleMappingTest {
     }
 
     @Test
-    fun theFallbackSpreadsOverAllThirteen() {
+    fun theFallbackSpreadsOverAllTwelve() {
         val seen = (1..400).map { StyleMapping.fallbackFor("note-$it") }.toSet()
         assertEquals(NoteStyleId.entries.size, seen.size)
     }
@@ -83,6 +82,6 @@ class StyleMappingTest {
         NoteStyleId.entries.forEach { id ->
             assertEquals(id, StyleMapping.resolve(id.id, emptyList(), false, "a", StyleMode.AUTOMATIC, NoteStyleId.TICKET))
         }
-        assertTrue(NoteStyleId.ids.size == 13)
+        assertTrue(NoteStyleId.ids.size == 12)
     }
 }

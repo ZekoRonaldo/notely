@@ -1,7 +1,7 @@
 package com.example.notely.domain
 
 /**
- * The thirteen styles. The string id is what a note stores, so an id must never change once it has
+ * The twelve styles. The string id is what a note stores, so an id must never change once it has
  * been written to a database. The drawing for each one lives in ui/styles.
  */
 enum class NoteStyleId(val id: String, val label: String) {
@@ -16,8 +16,7 @@ enum class NoteStyleId(val id: String, val label: String) {
     HABIT_STREAK("habit_streak", "Habit streak"),
     TERMINAL("terminal", "Terminal"),
     LOGCAT("logcat", "Logcat"),
-    TICKET("ticket", "Ticket"),
-    BOARDING_PASS("boarding_pass", "Boarding pass");
+    TICKET("ticket", "Ticket");
 
     companion object {
         val ids: Set<String> = entries.map { it.id }.toSet()

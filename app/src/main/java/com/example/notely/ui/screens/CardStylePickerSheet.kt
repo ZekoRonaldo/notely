@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.notely.ui.editor.EditorPreview
 import com.example.notely.ui.styles.NoteCard
 import com.example.notely.ui.styles.NoteCardCallbacks
 import com.example.notely.ui.styles.NoteCardData
@@ -40,7 +39,7 @@ fun CardStylePickerSheet(
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text("Note style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                text = "Shown with this note's own title and text. The editor below each card is the top of the screen that note opens into.",
+                text = "Shown with this note's own title and text. The note opens into the editor of the style you pick.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -71,16 +70,6 @@ fun CardStylePickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(ring)
-                            .clickable { onPick(tokens.id) }
-                    )
-                    EditorPreview(
-                        tokens = tokens,
-                        data = note.copy(styleId = tokens.id),
-                        height = 150.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .padding(top = 6.dp)
                             .clickable { onPick(tokens.id) }
                     )
                 }

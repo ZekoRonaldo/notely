@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.notely.ui.editor.EditorPreview
+import com.example.notely.ui.editor.EditorPeek
 import com.example.notely.ui.styles.NoteCardCallbacks
 import com.example.notely.ui.styles.NoteCardData
 import com.example.notely.ui.styles.StyleCatalog
@@ -50,7 +50,7 @@ fun StyleGalleryPair(styleId: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium
         )
-        EditorPreview(tokens = tokens, data = data)
+        EditorPeek(tokens = tokens, data = data)
         Text(
             text = "selected",
             style = MaterialTheme.typography.labelMedium,
@@ -75,19 +75,10 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
                     .format(java.util.Date(System.currentTimeMillis() - it * 86_400_000L))
             }
         )
-        "boarding_pass" -> StyleMeta(
-            fromCode = "CAI",
-            fromCity = "Cairo",
-            toCode = "LHR",
-            toCity = "London",
-            gate = "B12",
-            date = "24 Dec",
-            time = "06:40"
-        )
         else -> StyleMeta()
     }
     val category = when (tokens.id) {
-        "frosted_glass", "boarding_pass" -> "Travel"
+        "frosted_glass" -> "Travel"
         "glass_dawn" -> "Daily plan"
         "glass_voice" -> "Voice"
         "editorial_magazine" -> "Essay"
@@ -145,7 +136,7 @@ fun StyleGalleryAll(modifier: Modifier = Modifier) {
                     data = sampleFor(tokens),
                     callbacks = NoteCardCallbacks(onClick = {}, onLongClick = {})
                 )
-                EditorPreview(tokens = tokens, data = sampleFor(tokens), height = 220.dp)
+                EditorPeek(tokens = tokens, data = sampleFor(tokens), height = 220.dp)
             }
         }
     }

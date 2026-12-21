@@ -93,4 +93,57 @@ class StyleMigrationTest {
         }
         db.close()
     }
+
+    private fun schemaFourDatabase(): SupportSQLiteDatabase {
+        val callback = object : SupportSQLiteOpenHelper.Callback(4) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS notes (" +
+                        "id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, " +
+                        "checklistJson TEXT NOT NULL, color INTEGER NOT NULL, " +
+                        "style INTEGER NOT NULL DEFAULT 0, cardStyle TEXT DEFAULT NULL, " +
+                        "styleMeta TEXT DEFAULT NULL, " +
+                        "labels TEXT NOT NULL, pinned INTEGER NOT NULL, archived INTEGER NOT NULL, " +
+                        "trashed INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "deletedAt INTEGER, syncState TEXT NOT NULL, remoteFileId TEXT, remoteVersion TEXT)"
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name("style-migration-test-4.db")
+            .callback(callback)
+            .build()
+        return FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+    }
+
+    @Test
+    fun aBoardingPassNoteIsClearedAndTheRestKeepTheirStyle() {
+        val db = schemaFourDatabase()
+        db.execSQL(
+            "INSERT INTO notes (id, title, body, checklistJson, color, style, cardStyle, styleMeta, labels, " +
+                "pinned, archived, trashed, createdAt, updatedAt, deletedAt, syncState, remoteFileId, remoteVersion) " +
+                "VALUES ('b1', 'Flight', 'Gate 12', '', 0, 0, 'boarding_pass', '{}', 'Travel', 0, 0, 0, " +
+                "1000, 2000, NULL, 'SYNCED', 'f1', '1')"
+        )
+        db.execSQL(
+            "INSERT INTO notes (id, title, body, checklistJson, color, style, cardStyle, styleMeta, labels, " +
+                "pinned, archived, trashed, createdAt, updatedAt, deletedAt, syncState, remoteFileId, remoteVersion) " +
+                "VALUES ('b2', 'Roof', 'Call the roofer', '', 0, 0, 'ticket', NULL, 'Home', 0, 0, 0, " +
+                "1000, 2000, NULL, 'SYNCED', NULL, NULL)"
+        )
+
+        NotelyDatabase.MIGRATION_4_5.migrate(db)
+
+        db.query("SELECT id, cardStyle FROM notes ORDER BY id").use { c ->
+            assertEquals(2, c.count)
+            assertTrue(c.moveToFirst())
+            assertEquals("b1", c.getString(0))
+            assertNull("boarding pass is gone, so the note falls back to the automatic mapping", c.getString(1))
+            assertTrue(c.moveToNext())
+            assertEquals("ticket", c.getString(1))
+        }
+        db.close()
+    }
 }

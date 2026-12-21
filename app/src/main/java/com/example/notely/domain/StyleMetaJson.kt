@@ -15,19 +15,11 @@ data class StyleMetaFields(
     val percent: Int? = null,
     val sleep: Int? = null,
     val days: List<String> = emptyList(),
-    val period: String? = null,
-    val fromCode: String? = null,
-    val fromCity: String? = null,
-    val toCode: String? = null,
-    val toCity: String? = null,
-    val gate: String? = null,
-    val date: String? = null,
-    val time: String? = null
+    val period: String? = null
 ) {
     val isEmpty: Boolean
         get() = author == null && rating == 0 && page == null && percent == null && sleep == null &&
-            days.isEmpty() && period == null && fromCode == null && fromCity == null &&
-            toCode == null && toCity == null && gate == null && date == null && time == null
+            days.isEmpty() && period == null
 }
 
 /**

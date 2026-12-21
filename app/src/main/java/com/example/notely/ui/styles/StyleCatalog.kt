@@ -485,43 +485,6 @@ object StyleCatalog {
         editorBodyLineHeight = 25.sp
     )
 
-    val boardingPass = tokens(
-        id = "boarding_pass",
-        label = "Boarding pass",
-        family = StyleFamily.TICKET,
-        base = Color(0xFFFFFFFF),
-        text = Color(0xFF042C53),
-        sub = Color(0xFF185FA5),
-        acc = Color(0xFF0C447C),
-        chipFill = Color(0xFFE6F1FB),
-        chipBorder = Color(0xFFB5D4F4),
-        chipText = Color(0xFF0C447C),
-        radius = 18.dp,
-        padH = 16.dp,
-        padV = 14.dp,
-        borderColor = Color(0xFFB5D4F4),
-        borderWidth = 0.5.dp,
-        titleSize = 30.sp,
-        titleLineHeight = 34.sp,
-        bodySize = 13.sp,
-        bodyLineHeight = 19.sp,
-        eyebrowSize = 12.sp,
-        eyebrowSpacing = 0.sp,
-        eyebrowColor = Color(0xFF0C447C),
-        hint = Color(0x8C185FA5),
-        caret = Color(0xFF0C447C),
-        selection = Color(0x400C447C),
-        barFill = Color(0xFF0C447C),
-        barText = Color(0xFFE6F1FB),
-        toolbarFill = Color(0xFFF5F5F5),
-        toolbarBorder = Color(0xFFB5D4F4),
-        toolbarRadius = 18.dp,
-        decoration = Decoration(barcode = true),
-        editorTitleSize = 32.sp,
-        editorBodySize = 16.sp,
-        editorBodyLineHeight = 25.sp
-    )
-
     /** The thirteen, in the spec's order. */
     val all: List<StyleTokens> = listOf(
         frostedGlass,
@@ -535,8 +498,7 @@ object StyleCatalog {
         habitStreak,
         terminal,
         logcat,
-        ticket,
-        boardingPass
+        ticket
     )
 
     fun byId(id: String?): StyleTokens? = all.firstOrNull { it.id == id }

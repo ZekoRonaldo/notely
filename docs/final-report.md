@@ -1,4 +1,4 @@
-# Notely: the thirteen card styles. Final report
+# Notely: the card styles. Final report
 
 ## 1. What existed before, and what was deleted
 
@@ -7,6 +7,10 @@ Ticket, Terminal, Frosted glass, Editorial, Aurora dark, Swiss minimal, Cover ca
 five-swatch palette (Classic, Paper, Mint, Coral, Ink), a style picker sheet with five colours and
 twelve styles, a full style screen, a six-preset theme (including AMOLED and dynamic colour) and a
 `style` integer on every note.
+
+Boarding pass was removed after he tested 0.11, at his request, which is why the set is twelve and
+not thirteen. It went out completely: its tokens, its card, its editor header and route furniture,
+its id, its category rule, the airport, gate, date and time fields it alone used, and its tests.
 
 Deleted, all of it with its code:
 
@@ -19,30 +23,39 @@ Deleted, all of it with its code:
 - Settings entries: the theme presets, AMOLED and dynamic colour are gone from `Theme.kt` and the
   settings screen; the colour palette and the old style grid are gone from the editor sheet.
 - Database: no column was dropped. `style` stays, unread. The twelve old style ids are gone from the
-  code, and `MIGRATION_3_4` nulls any `cardStyle` that is not one of the thirteen.
+  code, `MIGRATION_3_4` nulls any `cardStyle` that is not one of the ids that existed at that point,
+  and `MIGRATION_4_5` clears `cardStyle` where it says `boarding_pass` so those notes fall back to
+  the automatic mapping.
 
 ## 2. What was added, and how
 
 | File | What it holds |
 | --- | --- |
 | `ui/styles/StyleTokens.kt` | `StyleFamily`, `Blob`, `Star`, `Decoration`, `StyleTokens`, `Ink` contrast helpers, `BackdropScale` |
-| `ui/styles/StyleCatalog.kt` | The thirteen token sets, with the spec's exact colours and sizes; `all`, `byId`, `require`, `fallback` |
+| `ui/styles/StyleCatalog.kt` | The twelve token sets, with the spec's exact colours and sizes; `all`, `byId`, `require`, `fallback` |
 | `ui/styles/StyleBackdrop.kt` | The one backdrop renderer: blobs, glows, moon, stars, spine, top rule, notches, barcode, clipped to the card's rounded rect |
 | `ui/styles/CardContract.kt` | `NoteCardData`, `StyleMeta`, `StyleCard`, date formatters, `readingMinutes`, `cardSemantics`, `cardClick` |
 | `ui/styles/cards/GlassCards.kt` | frosted_glass, glass_dawn, glass_voice |
 | `ui/styles/cards/EditorialCards.kt` | editorial_magazine, book_review |
 | `ui/styles/cards/AuroraCards.kt` | aurora_dark, aurora_ring, dream_journal, habit_streak |
 | `ui/styles/cards/TerminalCards.kt` | terminal, logcat |
-| `ui/styles/cards/TicketCards.kt` | ticket, boarding_pass |
+| `ui/styles/cards/TicketCards.kt` | ticket |
 | `ui/styles/StyleCardHost.kt` | `StyleCards.all` registry, `NoteCard`, badge placement |
 | `ui/styles/LogParser.kt` | Logcat level/timestamp parsing |
 | `ui/editor/EditorShell.kt` | The one editor frame: backdrop, ticket stub and punched divider, boarding pass header and route, header row |
 | `ui/editor/EditorSkin.kt` | Tokens to page and ink |
-| `ui/editor/EditorHeader.kt` | Per-style header, plus `EditorPreview`, which the debug gallery uses so a picture and the real screen come from the same shell |
-| `ui/screens/StyleGalleryPair.kt` | Debug-only gallery: card and editor side by side, all thirteen, light and dark |
-| `domain/NoteStyleId.kt` | The thirteen ids, `StyleMode`, `ListLayout` |
+| `ui/editor/EditorHeader.kt` | Per-style header row |
+| `ui/editor/EditorShell.kt` (`EditorPeek`) | The debug gallery's editor half, drawn through the same shell the editor screen uses |
+| `ui/screens/StyleGalleryPair.kt` | Debug-only gallery: card and editor side by side, all twelve, light and dark |
+| `domain/NoteStyleId.kt` | The twelve ids, `StyleMode`, `ListLayout` |
 | `domain/StyleMapping.kt` | Category rules (English and Arabic), audio to glass_voice, stable hash fallback |
 | `domain/StyleMetaJson.kt` | Encoding for the style meta (airport codes and cities, gate, date, time, sleep duration, rating, streak dates) |
+
+**One block per style in the picker.** The style sheet shows each style once, as the card drawn with
+that note's own title and body. It used to draw a second block under each card, an `EditorPreview`
+that imitated the editor; that preview drifted from the real screen, so it is deleted and the
+gallery's editor half now renders through `EditorShell` instead. This is a change to section 3.2 of
+the spec, made on his decision after he saw the sheet.
 
 **One token set per style.** A style's colours, radii, padding, type sizes, panel and chip fills, hint
 and caret colours and its decoration are declared once in `StyleCatalog.kt`. The card reads them; the
@@ -56,18 +69,20 @@ changes, and the gallery picks it up automatically.
 
 ## 3. Migration and tests
 
-`NotelyDatabase` is version 4. `MIGRATION_3_4` adds the nullable `styleMeta` column and sets
-`cardStyle` to null wherever it holds an id that is not one of the thirteen. Nothing else is touched:
-no note is deleted, no field is rewritten, `style` is left as it was.
+`NotelyDatabase` is version 5. `MIGRATION_3_4` adds the nullable `styleMeta` column and sets
+`cardStyle` to null wherever it holds an id that is not one of the ids that existed then.
+`MIGRATION_4_5` sets `cardStyle` to null where it says `boarding_pass`. Nothing else is touched: no
+note is deleted, no field is rewritten, `style` is left as it was.
 
 `StyleMigrationTest` opens a real schema-3 database holding three notes (one with an unknown style
 id, one archived, one trashed with a checklist), runs the shipped migration, and checks that every
 field survived, that the unknown style came back null, and that the note still opens, edits and
-saves a style with its meta.
+saves a style with its meta. A second case opens a schema-4 database with a boarding pass note and
+a ticket note, runs `MIGRATION_4_5`, and checks that only the boarding pass style was cleared.
 
-Test suite on the thirteen-style code: **61 tests, 0 failures** (`./gradlew testDebugUnitTest`). That
+Test suite on the twelve-style code: **62 tests, 0 failures** (`./gradlew testDebugUnitTest`). That
 is the DAO, model, template, sync and merge tests plus the UI tests, among them `StylePairGalleryTest`
-(26 screenshots, card and editor for all thirteen in light and dark), `EditorScreenRenderTest` (the
+(24 screenshots, card and editor for all twelve in light and dark), `EditorScreenRenderTest` (the
 real editor screen in five styles), `StyleMappingTest` (9 tests) and `StyleMigrationTest`.
 
 ## 4. Deviations from the spec, and why
@@ -85,16 +100,22 @@ real editor screen in five styles), `StyleMappingTest` (9 tests) and `StyleMigra
 4. **Logcat truncates on the card.** The card shows the tag row and up to two lines of the message
    with an ellipsis; the editor shows the whole message wrapped. The card has a fixed height in the
    list, so it cannot show an unbounded log.
-5. **The old-style mapping is not built.** A note carrying one of the removed twelve styles comes
+5. **Drive sync is now on, and sign-in has not been run on a device.** The build carries the OAuth
+   Web client ID from the gitignored `local.properties`, the Settings screen offers a real sign-in,
+   a configuration failure names the app's SHA-1 rather than saying something generic, and the
+   seven-day expiry of a Testing-mode grant is presented as a re-sign-in prompt, not an error. No
+   Google account has completed the flow on this machine, so the first real sign-in is his.
+6. **The old-style mapping is not built.** A note carrying one of the removed twelve styles comes
    back with no style, and the app chooses one for it. Mapping each old id to its nearest new style
    was deliberately left out of this change.
-6. **The debug APK for the thirteen is built by CI.** R8 and full lint do not finish on this 2 GB
+7. **The debug APK is built by CI.** R8 and full lint do not finish on this 2 GB
    machine; `.github/workflows/build-debug.yml` builds the APK, runs the tests and publishes the
    release.
 
 ## 5. Screenshots
 
-`app/build/ui-screenshots/pair-<theme>-<style>.png`, twenty-six files: every style as card and editor
+`app/build/ui-screenshots/pair-<theme>-<style>.png`, twenty-four files: every style as card and editor
 side by side, in light and dark. `editor13-*.png` holds five captures of the real editor screen. They
 are produced by `StylePairGalleryTest` and `EditorScreenRenderTest`, from the same composables the app
-draws.
+draws. `picker-sheet.png` is the style sheet itself, captured by `StylePickerUiTest` driving the real
+notes list.

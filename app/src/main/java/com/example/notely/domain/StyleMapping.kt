@@ -57,10 +57,6 @@ object StyleMapping {
         Rule(
             NoteStyleId.TICKET,
             listOf("reminders", "reminder", "events", "event", "تذكير", "مواعيد", "حدث")
-        ),
-        Rule(
-            NoteStyleId.BOARDING_PASS,
-            listOf("flights", "flight", "boarding", "طيران", "رحلة طيران")
         )
     )
 

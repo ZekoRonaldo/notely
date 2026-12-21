@@ -271,7 +271,7 @@ fun NotesListScreen(
 
 
 /** The styles whose card is horizontal, so two of them cannot sit side by side. */
-internal val wideStyles = setOf("ticket", "boarding_pass", "terminal", "logcat")
+internal val wideStyles = setOf("ticket", "terminal", "logcat")
 
 /** Turns a note into the data a card is allowed to see, and picks the style for it. */
 internal fun Note.toCardData(
@@ -313,14 +313,7 @@ internal fun Note.toCardData(
             percent = fields.percent,
             sleepMinutes = fields.sleep,
             days = fields.days,
-            period = fields.period,
-            fromCode = fields.fromCode,
-            fromCity = fields.fromCity,
-            toCode = fields.toCode,
-            toCity = fields.toCity,
-            gate = fields.gate,
-            date = fields.date,
-            time = fields.time
+            period = fields.period
         )
     )
 }

@@ -29,7 +29,6 @@ import com.example.notely.ui.styles.StyleBackdrop
 import com.example.notely.ui.styles.StyleTokens
 import com.example.notely.ui.styles.cards.DashedLine
 import com.example.notely.ui.styles.cards.PunchedDivider
-import com.example.notely.ui.styles.cards.Plane
 import com.example.notely.ui.styles.formatCardDay
 import com.example.notely.ui.styles.formatCardMonth
 import com.example.notely.ui.styles.formatCardWeekday
@@ -92,75 +91,52 @@ fun EditorShell(
                     .fillMaxSize()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-                if (tokens.id == "boarding_pass") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(tokens.acc, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "BOARDING PASS",
-                            color = Color(0xFFE6F1FB),
-                            fontSize = 12.sp,
-                            letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Plane(Color(0xFFE6F1FB), Modifier.size(18.dp))
-                    }
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                    RouteRow(tokens, data)
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                    DashedLine(
-                        color = Color(0xFFB5D4F4),
-                        modifier = Modifier.fillMaxWidth().height(2.dp)
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                } else {
-                    EditorHeader(tokens, data)
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
-                }
+                EditorHeader(tokens, data)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
                 content()
             }
         }
     }
 }
 
-/** The boarding pass route: code and city at each end, a dashed line and a plane between them. */
-@Composable
-fun RouteRow(tokens: StyleTokens, data: NoteCardData) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Airport(tokens, data.meta.fromCode ?: "---", data.meta.fromCity ?: "City", Alignment.Start)
-        Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            DashedLine(
-                color = Color(0xFF85B7EB),
-                modifier = Modifier.fillMaxWidth().height(2.dp)
-            )
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .background(tokens.base, androidx.compose.foundation.shape.CircleShape)
-                    .padding(2.dp)
-            ) {
-                Plane(Color(0xFF185FA5), Modifier.size(20.dp))
-            }
-        }
-        Airport(tokens, data.meta.toCode ?: "---", data.meta.toCity ?: "City", Alignment.End)
-    }
-}
 
+/**
+ * The top of a real editor, for the debug gallery: the same [EditorShell] the editor screen draws,
+ * with the title and body roles filled in from a sample note. Never used by the app's own screens.
+ */
 @Composable
-private fun Airport(tokens: StyleTokens, code: String, city: String, alignment: androidx.compose.ui.Alignment.Horizontal) {
-    Column(horizontalAlignment = alignment) {
-        Text(
-            text = code,
-            color = tokens.text,
-            fontSize = tokens.editorTitleSize,
-            lineHeight = tokens.titleLineHeight,
-            fontWeight = FontWeight.Medium
-        )
-        Text(text = city, color = Color(0xFF185FA5), fontSize = 11.sp)
+fun EditorPeek(
+    tokens: StyleTokens,
+    data: NoteCardData,
+    modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 380.dp
+) {
+    Box(modifier.fillMaxWidth().height(height)) {
+        EditorShell(tokens = tokens, data = data, modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = data.title.ifBlank { "Untitled note" },
+                color = tokens.text,
+                fontSize = tokens.editorTitleSize,
+                lineHeight = tokens.titleLineHeight,
+                fontFamily = tokens.titleFont,
+                fontWeight = tokens.titleWeight,
+                maxLines = 2
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+            Text(
+                text = data.preview.ifBlank { "Start writing" },
+                color = if (data.preview.isBlank()) tokens.hint else tokens.sub,
+                fontSize = tokens.editorBodySize,
+                lineHeight = tokens.editorBodyLineHeight,
+                fontFamily = tokens.bodyFont,
+                maxLines = 5
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            Text(
+                text = "Add a label",
+                color = tokens.hint,
+                fontSize = tokens.editorBodySize
+            )
+        }
     }
 }

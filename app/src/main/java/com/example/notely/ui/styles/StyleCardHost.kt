@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.notely.ui.styles.cards.AuroraDarkCard
 import com.example.notely.ui.styles.cards.AuroraRingCard
-import com.example.notely.ui.styles.cards.BoardingPassCard
 import com.example.notely.ui.styles.cards.BookReviewCard
 import com.example.notely.ui.styles.cards.DreamJournalCard
 import com.example.notely.ui.styles.cards.EditorialMagazineCard
@@ -31,7 +30,7 @@ import com.example.notely.ui.styles.cards.TerminalCard
 import com.example.notely.ui.styles.cards.TicketCard
 
 /**
- * The thirteen cards, in the spec's order. A fourteenth style is one object here, one entry in
+ * The twelve cards, in the spec's order. A fourteenth style is one object here, one entry in
  * [StyleCatalog] and one editor skin; nothing else in the app lists styles.
  */
 object StyleCards {
@@ -47,8 +46,7 @@ object StyleCards {
         HabitStreakCard,
         TerminalCard,
         LogcatCard,
-        TicketCard,
-        BoardingPassCard
+        TicketCard
     )
 
     fun forId(id: String?): StyleCard =
@@ -95,7 +93,7 @@ fun NoteCard(
 }
 
 /** The styles whose header runs to the very edge, where a badge at the start would sit on text. */
-private val fullBleedHeader = setOf("boarding_pass", "terminal", "logcat")
+private val fullBleedHeader = setOf("terminal", "logcat")
 
 /** The check on the badge reads against the accent, whatever the accent is. */
 fun readableBadgeInk(accent: Color): Color = Color(Ink.readableOn(Ink.argb(accent)))

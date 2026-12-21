@@ -41,6 +41,9 @@ class SyncManager @Inject constructor(
             it.copy(
                 configured = config.isConfigured,
                 signedIn = auth.signedInEmail() != null && auth.validToken() != null,
+                // A remembered account with no valid token is the seven-day Testing expiry, not an error.
+                needsSignIn = (auth.signedInEmail() ?: stored.accountEmail) != null &&
+                    (auth.signedInEmail() == null || auth.validToken() == null),
                 email = auth.signedInEmail() ?: stored.accountEmail,
                 lastSyncAt = stored.lastSyncAt,
                 lastOutcome = stored.lastOutcome

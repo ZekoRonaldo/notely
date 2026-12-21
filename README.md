@@ -54,10 +54,12 @@ The model defaults to `gemini-4-neon`, checked against Google's model list on 18
 
 ## Google Drive sync
 
-Sync is written and compiles. It cannot run until you create an OAuth client in your own Google
-Cloud project and put its Web client ID in `local.properties`; until then the Settings screen says
-"not set up" and nothing is sent anywhere. That is a configuration value, not a stub: with a client
-ID the whole path below is live.
+Sync is written, and the build now carries the OAuth Web client ID from `local.properties`, so the
+Settings screen offers a real Google sign-in. The ID is a configuration value and never committed:
+the file is gitignored, and a build made without it still works, with the sync section saying it is
+not set up. The Android OAuth client must be registered for the package `com.example.notely` and the
+SHA-1 of the certificate the APK is signed with; a sign-in that fails on that shows a message naming
+the SHA-1 rather than a generic refusal.
 
 ```
 # local.properties (never committed)
@@ -111,15 +113,18 @@ read or write anything else in Drive, and the files do not appear in the Drive U
   doing anything until the app is opened again, which asks Google for a fresh token silently. Fixing
   that properly means a server holding an offline refresh token, which this app deliberately does not
   have.
-- **Sign-in has never been run.** There is no client ID in this build and no Google account attached
-  to this machine, so the Credential Manager and consent screens are written against the current
-  Google APIs but not exercised. Everything behind them (merge, conflict, tombstone, page token,
+- **Sign-in has not been run on a device.** The client ID is in the build and the screens are wired
+  to the current Google APIs, but no Google account has completed the flow on this machine, so the
+  first real sign-in will be his. Everything behind it (merge, conflict, tombstone, page token,
   push/pull) is covered by tests against a fake Drive.
+- **The sign-in expires every seven days.** While the Google project is in Testing, Google ends the
+  grant after seven days. The app treats that as a re-sign-in, not an error: Settings keeps the
+  account name and asks for a fresh sign-in in as many words.
 - **One device.** Nothing here has synced against a real second phone.
 
 ## Card styles
 
-A note's card is one of thirteen, and each style is a whole look: the card in the list and the page
+A note's card is one of twelve, and each style is a whole look: the card in the list and the page
 the editor writes on are drawn from one token set, so they cannot drift apart.
 
 Every style is a `StyleTokens` value in `ui/styles/StyleCatalog.kt`: base colour, ink, accents, radii,
@@ -144,7 +149,6 @@ scaled by `BackdropScale` so the editor gets the same shapes at its larger size.
 | Terminal | Title bar with three dots and a filename, monospace body, block cursor. | Dark green page, monospace throughout, green headings and field borders. |
 | Logcat | Level tags, timestamps and a monospace message column. | The same tag row and monospace body. |
 | Ticket | Month, day and weekday on a green stub, a perforated divider with notches, the note on the tear-off side. | The stub and the punched divider are drawn by the editor too. |
-| Boarding pass | Airline header, from/to codes with city names, a dashed route line, gate, date, time and a barcode. | The same header and route, the gate/date/time line, then the writing area and barcode. |
 
 Every card is presentation only. `NoteCardData` in `ui/styles/CardContract.kt` is the whole of what a
 card can see: title, preview, category, tags, date, pinned, locked, checklist progress, attachment
@@ -154,7 +158,7 @@ touch the database, a repository or a view model.
 
 **How a note gets its style.** `cardStyle` is a nullable id on the note. When it is null,
 `domain/StyleMapping.kt` reads the note's first label as a category (Travel, Daily plan, Essays,
-Reading, Work, Goals, Dreams, Habits, Code, Debug, Reminders, Flights, plus Arabic equivalents) and
+Reading, Work, Goals, Dreams, Habits, Code, Debug, Reminders, plus Arabic equivalents) and
 picks the matching style; a note with an audio attachment becomes Glass voice; anything else gets a
 style chosen from a hash of the note id, so the same note always looks the same. A style picked by
 hand always wins. Settings can put every note on one style, and the list can run one or two columns.
@@ -164,8 +168,9 @@ with their components, their gallery screen and their tests. No other feature wa
 checklists, labels, search, pin, archive, trash, templates, the AI action and sync behave exactly as
 before. `styleMeta` is an added nullable column; `style` stays in the database untouched.
 
-**Schema.** `NotelyDatabase` is version 4. `MIGRATION_3_4` adds `styleMeta` and nulls any `cardStyle`
-that is not one of the thirteen ids. `StyleMigrationTest` opens a real schema-3 database with three
+**Schema.** `NotelyDatabase` is version 5. `MIGRATION_3_4` adds `styleMeta` and nulls any `cardStyle` that is
+not one of the ids that existed then; `MIGRATION_4_5` clears `cardStyle` where it still says
+`boarding_pass`, which was removed, so those notes resolve through the automatic mapping. `StyleMigrationTest` opens a real schema-3 database with three
 notes in it (one carrying an unknown style id, one archived, one trashed with a checklist), upgrades
 it through the shipped migration and checks that every field survived, that the unknown style came
 back null, and that the note still opens, edits and saves a style and its meta.
@@ -208,19 +213,20 @@ On a small machine run one class at a time; the Robolectric JVM is the largest t
 | `ScreenRenderTest` | The notes list renders a note that exists in the database. |
 | `NavigationUiTest` | The drawer opens from the notes screen and every destination exists on a fresh install with counts at zero; after an upgrade the counts are right and Archive and Trash hold the notes an older build put there. |
 | `ArchiveTrashUiTest` | An archived row from an older build appears and unarchives; a trashed row appears and restores; delete forever waits for the button; a note trashed forty days ago is still there when the trash is opened; Empty trash asks first and Cancel keeps everything. |
-| `StylePairGalleryTest` | Renders all thirteen styles as card and editor side by side in light and dark: 26 screenshots. |
+| `StylePairGalleryTest` | Renders all twelve styles as card and editor side by side in light and dark: 24 screenshots. |
 | `EditorScreenRenderTest` | Drives the real editor screen in five styles and writes a screenshot of each. |
-| `StyleMappingTest` | The category rules, the Arabic labels, audio to Glass voice, a hand-picked style winning, and the hash fallback being stable. |
-| `StyleMigrationTest` | A real schema-3 database upgrades to 4 with every field intact and an unknown style nulled. |
+| `StyleMappingTest` | The category rules, the Arabic labels, audio to Glass voice, a hand-picked style winning, every stored id resolving to itself, and the hash fallback being stable. |
+| `StyleMigrationTest` | A real schema-3 database upgrades to 4 with every field intact and an unknown style nulled; a schema-4 database drops a boarding pass style and keeps the rest. |
+| `StylePickerUiTest` | The style sheet opens from a card's long-press menu, lists one block per style, and writes a screenshot of the sheet. |
 
 ## What was run, and what it said
 
 | Check | Result |
 | --- | --- |
-| `./gradlew assembleDebug` | **passed** for 0.11, the thirteen-style build: 18,927,061 bytes from this machine, `aapt2 dump badging` reads package `com.example.notely`, versionCode 11, versionName 0.11, minSdk 26, targetSdk 35. CI rebuilds the same version and publishes it as `notely-debug-0.11.apk` with a `.sha256` file beside it; check the APK you download against that sidecar, because a build made on another machine is not byte-identical to this one. |
-| `./gradlew testDebugUnitTest` | **passed**, 61 tests, 0 failures, on the thirteen-style code. The unit tests cover Room DAO behaviour, the note model, every AI prompt template, the style mapping rules, the schema 3 to 4 migration against a real database, the merge rules, and the sync engine end to end against a real Room database and a fake Drive. The UI tests render and drive the real screens. |
-| `./gradlew lintDebug` | Last full result before the thirteen: **passed**, 0 errors, 13 warnings, none suppressed. Lint is run by CI on every push; it does not finish on this 2 GB machine. |
-| `./gradlew assembleRelease` | Not run for the thirteen. R8 needs more memory than this 2 GB machine has; the release workflow runs it. |
+| `./gradlew assembleDebug` | **passed** for 0.12, the twelve-style build with sync switched on: 18,894,293 bytes from this machine, sha256 `519d2b8eadc783785a9e77cc38f4ed1350296fd4e810452b7d5d843f00c3b411`; `aapt2 dump badging` reads package `com.example.notely`, versionCode 12, versionName 0.12, minSdk 26, targetSdk 35. CI rebuilds the same version and publishes it as `notely-debug-0.11.apk` with a `.sha256` file beside it; check the APK you download against that sidecar, because a build made on another machine is not byte-identical to this one. |
+| `./gradlew testDebugUnitTest` | **passed**, 62 tests, 0 failures, on the twelve-style code. The unit tests cover Room DAO behaviour, the note model, every AI prompt template, the style mapping rules, the schema 3 to 4 migration against a real database, the merge rules, and the sync engine end to end against a real Room database and a fake Drive. The UI tests render and drive the real screens. |
+| `./gradlew lintDebug` | Last full result before the twelve: **passed**, 0 errors, 13 warnings, none suppressed. Lint is run by CI on every push; it does not finish on this 2 GB machine. |
+| `./gradlew assembleRelease` | Not run for the twelve. R8 needs more memory than this 2 GB machine has; the release workflow runs it. |
 
 Installed on a phone: 0.5 was installed and tested by hand, which is where the missing Archive and
 Trash screens came from. Nothing since has been run on a device.
@@ -251,7 +257,7 @@ app/src/main/java/com/example/notely/
   util/               SecureKeyStore (Android Keystore)
   di/                 Hilt module
   ui/theme/           Poppins typography, one accent, light and dark backgrounds
-  ui/styles/          StyleTokens, StyleCatalog (the thirteen), StyleBackdrop, CardContract,
+  ui/styles/          StyleTokens, StyleCatalog (the twelve), StyleBackdrop, CardContract,
                       LogParser, StyleCardHost, cards/ (the five card families)
   ui/editor/          EditorShell (the one frame), EditorSkin, EditorHeader, EditorPreview
   ui/screens/         NotesList, Editor, Library (archive/trash), Settings, StyleGalleryPair,

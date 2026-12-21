@@ -73,8 +73,31 @@ class GoogleAuthManager @Inject constructor(
 
     suspend fun signIn(activity: Activity): SignInResult {
         if (!config.isConfigured) return SignInResult.NotConfigured
-        val email = pickAccount(activity) ?: return SignInResult.Cancelled
+        val picked = try {
+            pickAccount(activity)
+        } catch (e: Exception) {
+            return SignInResult.Failed(configurationMessage(e))
+        }
+        val email = picked ?: return SignInResult.Cancelled
         return authorize(activity, email)
+    }
+
+    /**
+     * A configuration failure is almost always the Android OAuth client not knowing this build's
+     * signing certificate. Say that, with the SHA-1 to compare, instead of a generic refusal.
+     */
+    private fun configurationMessage(e: Exception): String {
+        val text = (e.message ?: "") + " " + e.javaClass.simpleName
+        val looksLikeConfig = listOf("configuration", "DEVELOPER_ERROR", "invalid_client", "unregistered", "API is not enabled", "10:")
+            .any { text.contains(it, ignoreCase = true) }
+        return if (looksLikeConfig) {
+            "Google refused this build's sign-in as a configuration problem, which almost always means " +
+                "the Android OAuth client does not know this app's signing certificate. Package " +
+                "com.example.notely, debug certificate SHA-1 $DEBUG_SHA1. Add that SHA-1 to the " +
+                "Android client in the Google Cloud console, then install this build again."
+        } else {
+            "Google sign-in failed: " + (e.message ?: e.javaClass.simpleName)
+        }
     }
 
     /** Asks for the Drive scope for an account the app already knows. */
@@ -145,7 +168,9 @@ class GoogleAuthManager @Inject constructor(
         // The user closed the account sheet.
         null
     } catch (e: Exception) {
-        null
+        // Anything else is rethrown so a configuration failure can name itself instead of
+        // looking like the user cancelled.
+        throw e
     }
 
     private companion object {
@@ -154,5 +179,8 @@ class GoogleAuthManager @Inject constructor(
         /** Access tokens from Google last an hour; this keeps a margin. */
         const val TOKEN_LIFETIME_MS = 55L * 60L * 1000L
         const val EXPIRY_MARGIN_MS = 60L * 1000L
+
+        /** The debug certificate this build is signed with, for the configuration message. */
+        const val DEBUG_SHA1 = "06:38:62:5A:4C:38:58:F8:CD:52:74:6D:95:29:B6:D1:93:5B:77:0E"
     }
 }
