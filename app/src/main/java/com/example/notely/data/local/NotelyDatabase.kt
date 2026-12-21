@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [NoteEntity::class], version = 5, exportSchema = true)
+@Database(entities = [NoteEntity::class], version = 6, exportSchema = true)
 abstract class NotelyDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
 
@@ -64,7 +64,17 @@ abstract class NotelyDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Dream journal is gone too, so a note still carrying it loses its style and resolves
+         * through the automatic mapping. Nothing else is touched.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE notes SET cardStyle = NULL WHERE cardStyle = 'dream_journal'")
+            }
+        }
+
         /** Every migration in order, for the builder and for the tests. */
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }

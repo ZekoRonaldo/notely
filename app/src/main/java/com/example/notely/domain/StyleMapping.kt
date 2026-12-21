@@ -39,10 +39,6 @@ object StyleMapping {
             listOf("goals", "goal", "progress", "أهداف", "هدف", "تقدم")
         ),
         Rule(
-            NoteStyleId.DREAM_JOURNAL,
-            listOf("dreams", "dream", "sleep", "journal", "أحلام", "حلم", "نوم", "مذكرات")
-        ),
-        Rule(
             NoteStyleId.HABIT_STREAK,
             listOf("habits", "habit", "routines", "routine", "عادات", "عادة", "روتين")
         ),

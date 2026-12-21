@@ -229,43 +229,6 @@ fun EditorHeader(
             }
         }
 
-        "dream_journal" -> Column {
-            Row(
-                modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "DREAM JOURNAL",
-                    color = tokens.eyebrowColor,
-                    fontSize = tokens.eyebrowSize,
-                    letterSpacing = 1.sp,
-                    fontWeight = FontWeight.Medium
-                )
-                if (data.pinned) {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = tokens.text,
-                        modifier = Modifier.size(14.dp)
-                    )
-                } else {
-                    Spacer(Modifier.size(46.dp))
-                }
-            }
-            data.meta.sleepMinutes?.let { minutes ->
-                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Slept ${minutes / 60}h ${minutes % 60}m",
-                    color = tokens.chipText,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .border(1.dp, tokens.chipBorder, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
         "habit_streak" -> Column {
             Row(
                 modifier.fillMaxWidth(),

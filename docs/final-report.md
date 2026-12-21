@@ -8,9 +8,15 @@ five-swatch palette (Classic, Paper, Mint, Coral, Ink), a style picker sheet wit
 twelve styles, a full style screen, a six-preset theme (including AMOLED and dynamic colour) and a
 `style` integer on every note.
 
-Boarding pass was removed after he tested 0.11, at his request, which is why the set is twelve and
-not thirteen. It went out completely: its tokens, its card, its editor header and route furniture,
-its id, its category rule, the airport, gate, date and time fields it alone used, and its tests.
+Boarding pass and dream journal were removed after he tested the builds, at his request, which is why
+the set is eleven and not thirteen. Each went out completely: tokens, card, editor header and
+furniture, id, category rule, the meta fields it alone used (airport, gate, date and time for
+boarding pass; sleep duration for dream journal), and its tests.
+
+Dream journal also had a fault of its own: the sleep chip it is built around is drawn only when the
+sleep duration has a value, and nothing in the app ever wrote that value, so on a real note the chip
+never appeared. That is recorded here because it is the reason he called the style broken; the style
+was removed anyway, on his instruction.
 
 Deleted, all of it with its code:
 
@@ -32,12 +38,12 @@ Deleted, all of it with its code:
 | File | What it holds |
 | --- | --- |
 | `ui/styles/StyleTokens.kt` | `StyleFamily`, `Blob`, `Star`, `Decoration`, `StyleTokens`, `Ink` contrast helpers, `BackdropScale` |
-| `ui/styles/StyleCatalog.kt` | The twelve token sets, with the spec's exact colours and sizes; `all`, `byId`, `require`, `fallback` |
+| `ui/styles/StyleCatalog.kt` | The eleven token sets, with the spec's exact colours and sizes; `all`, `byId`, `require`, `fallback` |
 | `ui/styles/StyleBackdrop.kt` | The one backdrop renderer: blobs, glows, moon, stars, spine, top rule, notches, barcode, clipped to the card's rounded rect |
 | `ui/styles/CardContract.kt` | `NoteCardData`, `StyleMeta`, `StyleCard`, date formatters, `readingMinutes`, `cardSemantics`, `cardClick` |
 | `ui/styles/cards/GlassCards.kt` | frosted_glass, glass_dawn, glass_voice |
 | `ui/styles/cards/EditorialCards.kt` | editorial_magazine, book_review |
-| `ui/styles/cards/AuroraCards.kt` | aurora_dark, aurora_ring, dream_journal, habit_streak |
+| `ui/styles/cards/AuroraCards.kt` | aurora_dark, aurora_ring, habit_streak |
 | `ui/styles/cards/TerminalCards.kt` | terminal, logcat |
 | `ui/styles/cards/TicketCards.kt` | ticket |
 | `ui/styles/StyleCardHost.kt` | `StyleCards.all` registry, `NoteCard`, badge placement |
@@ -46,8 +52,8 @@ Deleted, all of it with its code:
 | `ui/editor/EditorSkin.kt` | Tokens to page and ink |
 | `ui/editor/EditorHeader.kt` | Per-style header row |
 | `ui/editor/EditorShell.kt` (`EditorPeek`) | The debug gallery's editor half, drawn through the same shell the editor screen uses |
-| `ui/screens/StyleGalleryPair.kt` | Debug-only gallery: card and editor side by side, all twelve, light and dark |
-| `domain/NoteStyleId.kt` | The twelve ids, `StyleMode`, `ListLayout` |
+| `ui/screens/StyleGalleryPair.kt` | Debug-only gallery: card and editor side by side, all eleven, light and dark |
+| `domain/NoteStyleId.kt` | The eleven ids, `StyleMode`, `ListLayout` |
 | `domain/StyleMapping.kt` | Category rules (English and Arabic), audio to glass_voice, stable hash fallback |
 | `domain/StyleMetaJson.kt` | Encoding for the style meta (airport codes and cities, gate, date, time, sleep duration, rating, streak dates) |
 
@@ -71,18 +77,20 @@ changes, and the gallery picks it up automatically.
 
 `NotelyDatabase` is version 5. `MIGRATION_3_4` adds the nullable `styleMeta` column and sets
 `cardStyle` to null wherever it holds an id that is not one of the ids that existed then.
-`MIGRATION_4_5` sets `cardStyle` to null where it says `boarding_pass`. Nothing else is touched: no
+`MIGRATION_4_5` sets `cardStyle` to null where it says `boarding_pass`, and `MIGRATION_5_6` where it
+says `dream_journal`. Nothing else is touched: no
 note is deleted, no field is rewritten, `style` is left as it was.
 
 `StyleMigrationTest` opens a real schema-3 database holding three notes (one with an unknown style
 id, one archived, one trashed with a checklist), runs the shipped migration, and checks that every
 field survived, that the unknown style came back null, and that the note still opens, edits and
 saves a style with its meta. A second case opens a schema-4 database with a boarding pass note and
-a ticket note, runs `MIGRATION_4_5`, and checks that only the boarding pass style was cleared.
+a ticket note, runs `MIGRATION_4_5`, and checks that only the boarding pass style was cleared. A third case does
+the same for a schema-5 database and `MIGRATION_5_6` with a dream journal note.
 
-Test suite on the twelve-style code: **62 tests, 0 failures** (`./gradlew testDebugUnitTest`). That
+Test suite on the eleven-style code: **65 tests, 0 failures** (`./gradlew testDebugUnitTest`). That
 is the DAO, model, template, sync and merge tests plus the UI tests, among them `StylePairGalleryTest`
-(24 screenshots, card and editor for all twelve in light and dark), `EditorScreenRenderTest` (the
+(22 screenshots, card and editor for all eleven in light and dark), `EditorScreenRenderTest` (the
 real editor screen in five styles), `StyleMappingTest` (9 tests) and `StyleMigrationTest`.
 
 ## 4. Deviations from the spec, and why
@@ -101,7 +109,8 @@ real editor screen in five styles), `StyleMappingTest` (9 tests) and `StyleMigra
    with an ellipsis; the editor shows the whole message wrapped. The card has a fixed height in the
    list, so it cannot show an unbounded log.
 5. **Drive sync is now on, and sign-in has not been run on a device.** The build carries the OAuth
-   Web client ID from the gitignored `local.properties`, the Settings screen offers a real sign-in,
+   Web client ID as a committed default in `app/build.gradle.kts`, overridable from the gitignored
+   `local.properties`; `SyncClientIdTest` and a release-build guard stop it shipping empty again, the Settings screen offers a real sign-in,
    a configuration failure names the app's SHA-1 rather than saying something generic, and the
    seven-day expiry of a Testing-mode grant is presented as a re-sign-in prompt, not an error. No
    Google account has completed the flow on this machine, so the first real sign-in is his.

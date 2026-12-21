@@ -22,7 +22,6 @@ class StyleMappingTest {
         assertEquals(NoteStyleId.BOOK_REVIEW, StyleMapping.automatic(listOf("Reading"), false, "a"))
         assertEquals(NoteStyleId.AURORA_DARK, StyleMapping.automatic(listOf("Work"), false, "a"))
         assertEquals(NoteStyleId.AURORA_RING, StyleMapping.automatic(listOf("Goals"), false, "a"))
-        assertEquals(NoteStyleId.DREAM_JOURNAL, StyleMapping.automatic(listOf("Dreams"), false, "a"))
         assertEquals(NoteStyleId.HABIT_STREAK, StyleMapping.automatic(listOf("Habits"), false, "a"))
         assertEquals(NoteStyleId.TERMINAL, StyleMapping.automatic(listOf("Code"), false, "a"))
         assertEquals(NoteStyleId.LOGCAT, StyleMapping.automatic(listOf("Debug"), false, "a"))
@@ -32,7 +31,6 @@ class StyleMappingTest {
     @Test
     fun arabicCategoriesPickTheSameStyles() {
         assertEquals(NoteStyleId.FROSTED_GLASS, StyleMapping.automatic(listOf("سفر"), false, "a"))
-        assertEquals(NoteStyleId.DREAM_JOURNAL, StyleMapping.automatic(listOf("أحلام"), false, "a"))
         assertEquals(NoteStyleId.TERMINAL, StyleMapping.automatic(listOf("برمجة"), false, "a"))
     }
 
@@ -48,7 +46,7 @@ class StyleMappingTest {
     }
 
     @Test
-    fun theFallbackSpreadsOverAllTwelve() {
+    fun theFallbackSpreadsOverAllEleven() {
         val seen = (1..400).map { StyleMapping.fallbackFor("note-$it") }.toSet()
         assertEquals(NoteStyleId.entries.size, seen.size)
     }
@@ -82,6 +80,6 @@ class StyleMappingTest {
         NoteStyleId.entries.forEach { id ->
             assertEquals(id, StyleMapping.resolve(id.id, emptyList(), false, "a", StyleMode.AUTOMATIC, NoteStyleId.TICKET))
         }
-        assertTrue(NoteStyleId.ids.size == 12)
+        assertTrue(NoteStyleId.ids.size == 11)
     }
 }

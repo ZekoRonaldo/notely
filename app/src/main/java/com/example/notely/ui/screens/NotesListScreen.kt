@@ -311,7 +311,6 @@ internal fun Note.toCardData(
             rating = fields.rating,
             page = fields.page,
             percent = fields.percent,
-            sleepMinutes = fields.sleep,
             days = fields.days,
             period = fields.period
         )

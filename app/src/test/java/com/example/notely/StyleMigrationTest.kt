@@ -146,4 +146,57 @@ class StyleMigrationTest {
         }
         db.close()
     }
+
+    private fun schemaFiveDatabase(): SupportSQLiteDatabase {
+        val callback = object : SupportSQLiteOpenHelper.Callback(5) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS notes (" +
+                        "id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, " +
+                        "checklistJson TEXT NOT NULL, color INTEGER NOT NULL, " +
+                        "style INTEGER NOT NULL DEFAULT 0, cardStyle TEXT DEFAULT NULL, " +
+                        "styleMeta TEXT DEFAULT NULL, " +
+                        "labels TEXT NOT NULL, pinned INTEGER NOT NULL, archived INTEGER NOT NULL, " +
+                        "trashed INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "deletedAt INTEGER, syncState TEXT NOT NULL, remoteFileId TEXT, remoteVersion TEXT)"
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name("style-migration-test-5.db")
+            .callback(callback)
+            .build()
+        return FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+    }
+
+    @Test
+    fun aDreamJournalNoteIsClearedAndTheRestKeepTheirStyle() {
+        val db = schemaFiveDatabase()
+        db.execSQL(
+            "INSERT INTO notes (id, title, body, checklistJson, color, style, cardStyle, styleMeta, labels, " +
+                "pinned, archived, trashed, createdAt, updatedAt, deletedAt, syncState, remoteFileId, remoteVersion) " +
+                "VALUES ('d1', 'Night', 'Flying over the sea', '', 0, 0, 'dream_journal', '{}', 'Dreams', 0, 0, 0, " +
+                "1000, 2000, NULL, 'SYNCED', 'f1', '1')"
+        )
+        db.execSQL(
+            "INSERT INTO notes (id, title, body, checklistJson, color, style, cardStyle, styleMeta, labels, " +
+                "pinned, archived, trashed, createdAt, updatedAt, deletedAt, syncState, remoteFileId, remoteVersion) " +
+                "VALUES ('d2', 'Goals', 'Ship it', '', 0, 0, 'aurora_ring', NULL, 'Goals', 0, 0, 0, " +
+                "1000, 2000, NULL, 'SYNCED', NULL, NULL)"
+        )
+
+        NotelyDatabase.MIGRATION_5_6.migrate(db)
+
+        db.query("SELECT id, cardStyle FROM notes ORDER BY id").use { c ->
+            assertEquals(2, c.count)
+            assertTrue(c.moveToFirst())
+            assertEquals("d1", c.getString(0))
+            assertNull("dream journal is gone, so the note falls back to the automatic mapping", c.getString(1))
+            assertTrue(c.moveToNext())
+            assertEquals("aurora_ring", c.getString(1))
+        }
+        db.close()
+    }
 }

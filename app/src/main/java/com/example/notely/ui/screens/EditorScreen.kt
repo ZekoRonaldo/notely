@@ -110,7 +110,6 @@ fun EditorScreen(
         rating = metaFields.rating,
         page = metaFields.page,
         percent = metaFields.percent,
-        sleepMinutes = metaFields.sleep,
         days = metaFields.days,
         period = metaFields.period
     )

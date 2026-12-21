@@ -12,7 +12,6 @@ enum class NoteStyleId(val id: String, val label: String) {
     BOOK_REVIEW("book_review", "Book review"),
     AURORA_DARK("aurora_dark", "Aurora dark"),
     AURORA_RING("aurora_ring", "Aurora ring"),
-    DREAM_JOURNAL("dream_journal", "Dream journal"),
     HABIT_STREAK("habit_streak", "Habit streak"),
     TERMINAL("terminal", "Terminal"),
     LOGCAT("logcat", "Logcat"),

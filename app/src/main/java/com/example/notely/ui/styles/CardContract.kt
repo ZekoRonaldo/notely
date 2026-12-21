@@ -24,7 +24,6 @@ data class StyleMeta(
     val rating: Int = 0,
     val page: String? = null,
     val percent: Int? = null,
-    val sleepMinutes: Int? = null,
     val days: List<String> = emptyList(),
     val period: String? = null
 )

@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.example.notely.ui.styles.cards.AuroraDarkCard
 import com.example.notely.ui.styles.cards.AuroraRingCard
 import com.example.notely.ui.styles.cards.BookReviewCard
-import com.example.notely.ui.styles.cards.DreamJournalCard
 import com.example.notely.ui.styles.cards.EditorialMagazineCard
 import com.example.notely.ui.styles.cards.FrostedGlassCard
 import com.example.notely.ui.styles.cards.GlassDawnCard
@@ -42,7 +41,6 @@ object StyleCards {
         BookReviewCard,
         AuroraDarkCard,
         AuroraRingCard,
-        DreamJournalCard,
         HabitStreakCard,
         TerminalCard,
         LogcatCard,

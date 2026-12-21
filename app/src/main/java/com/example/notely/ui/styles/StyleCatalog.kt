@@ -295,49 +295,6 @@ object StyleCatalog {
         editorBodyLineHeight = 26.sp
     )
 
-    val dreamJournal = tokens(
-        id = "dream_journal",
-        label = "Dream journal",
-        family = StyleFamily.AURORA,
-        fixedDark = true,
-        base = Color(0xFF0B1030),
-        text = Color(0xFFE8ECFF),
-        sub = Color(0xFFB9C0E6),
-        acc = Color(0xFFAFA9EC),
-        chipFill = Color(0x1AAFA9EC),
-        chipBorder = Color(0xFFAFA9EC),
-        chipText = Color(0xFFCECBF6),
-        radius = 24.dp,
-        padH = 18.dp,
-        padV = 18.dp,
-        titleSize = 22.sp,
-        titleLineHeight = 28.sp,
-        bodySize = 14.sp,
-        bodyLineHeight = 21.sp,
-        eyebrowSize = 11.sp,
-        eyebrowColor = Color(0xFFAFA9EC),
-        hint = Color(0x8CB9C0E6),
-        caret = Color(0xFFAFA9EC),
-        selection = Color(0x4DAFA9EC),
-        toolbarFill = Color(0xFF1B2342),
-        toolbarBorder = Color(0x4DAFA9EC),
-        decoration = Decoration(
-            blobs = listOf(
-                Blob(Color(0x73534AB7), 190.dp, BlobAnchor.TOP_END, dx = (-90).dp, dy = (-60).dp),
-                Blob(Color(0x59185FA5), 150.dp, BlobAnchor.BOTTOM_START, dx = (-80).dp, dy = (-40).dp)
-            ),
-            moon = true,
-            stars = listOf(
-                Star(38.dp, 46.dp, 3.dp, Color(0xFFCECBF6)),
-                Star(70.dp, 26.dp, 2.dp, Color(0xFFEEEDFE)),
-                Star(96.dp, 62.dp, 2.dp, Color(0xFFCECBF6))
-            )
-        ),
-        editorTitleSize = 26.sp,
-        editorBodySize = 16.sp,
-        editorBodyLineHeight = 26.sp
-    )
-
     val habitStreak = tokens(
         id = "habit_streak",
         label = "Habit streak",
@@ -494,7 +451,6 @@ object StyleCatalog {
         bookReview,
         auroraDark,
         auroraRing,
-        dreamJournal,
         habitStreak,
         terminal,
         logcat,

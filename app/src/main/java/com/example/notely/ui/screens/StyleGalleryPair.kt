@@ -68,7 +68,6 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
     val meta = when (tokens.id) {
         "book_review" -> StyleMeta(author = "A. Writer", rating = 4, page = "142")
         "aurora_ring" -> StyleMeta(percent = 64)
-        "dream_journal" -> StyleMeta(sleepMinutes = 440)
         "habit_streak" -> StyleMeta(
             days = (0..2).map {
                 java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
@@ -85,7 +84,6 @@ fun sampleFor(tokens: StyleTokens): NoteCardData {
         "book_review" -> "Reading"
         "aurora_dark" -> "Focus"
         "aurora_ring" -> "Goals"
-        "dream_journal" -> "Dreams"
         "habit_streak" -> "Habits"
         "terminal" -> "Code"
         "logcat" -> "Debug"

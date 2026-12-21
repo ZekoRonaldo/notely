@@ -13,7 +13,12 @@ val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val webClientId: String = localProperties.getProperty("notely.webClientId") ?: ""
+// The OAuth Web client ID is not a secret: it has to be inside every APK to work at all, it is
+// readable in the dex of any build that can sign in, and it is useless without the matching
+// Android client and signing certificate. It lives here so CI and a local build cannot diverge;
+// local.properties can still override it for an experiment.
+val defaultWebClientId = "520474529163-4vnglfabfue3e6kptrs9c4j199rpe8g7.apps.googleusercontent.com"
+val webClientId: String = localProperties.getProperty("notely.webClientId") ?: defaultWebClientId
 
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -31,8 +36,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // CI passes the run number so the version inside the APK matches the release tag.
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 12
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.12"
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 13
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
         buildConfigField("String", "DRIVE_APP_DATA_SCOPE", "\"https://www.googleapis.com/auth/drive.appdata\"")
@@ -156,4 +161,14 @@ dependencies {
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.room.testing)
+}
+
+// A release build with no client id would ship with sync silently switched off, which is exactly
+// what happened once. Fail the build instead.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(webClientId.isNotBlank()) {
+            "WEB_CLIENT_ID is empty, so sync would ship switched off. Set notely.webClientId or keep the committed default."
+        }
+    }
 }
