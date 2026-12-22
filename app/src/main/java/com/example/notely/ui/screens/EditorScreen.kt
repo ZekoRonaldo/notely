@@ -120,6 +120,7 @@ fun EditorScreen(
         }
     }
     var panelOpen by remember { mutableStateOf(false) }
+    var findOpen by remember { mutableStateOf(false) }
     var typingFormats by remember { mutableStateOf(setOf<InlineType>()) }
     val selection = bodyValue.selection
     val selStart = minOf(selection.start, selection.end).coerceIn(0, state.body.length)
@@ -180,7 +181,8 @@ fun EditorScreen(
                 bodyValue = TextFieldValue(nextBody, androidx.compose.ui.text.TextRange(blockStart + 1))
                 viewModel.setBodyWithFormatting(nextBody, RichSpansJson.encode(withRule, nextBody.length))
             }
-            FormatCommand.Find, FormatCommand.Link, FormatCommand.InsertDateTime -> Unit
+            FormatCommand.Find -> findOpen = true
+            FormatCommand.Link, FormatCommand.InsertDateTime -> Unit
         }
     }
     androidx.compose.runtime.LaunchedEffect(state.body) {
@@ -310,6 +312,14 @@ fun EditorScreen(
                     .verticalScroll(scroll)
             ) {
             FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
+            if (findOpen) {
+                FindReplaceDialog(
+                    body = state.body,
+                    onReplaceFirst = { query, replacement -> viewModel.replaceFirst(query, replacement) },
+                    onReplaceAll = { query, replacement -> viewModel.replaceAll(query, replacement) },
+                    onDismiss = { findOpen = false }
+                )
+            }
             if (panelOpen) {
                 FormattingSheet(
                     tokens = tokens,
@@ -715,6 +725,72 @@ private fun AiSheetContent(
                         Button(onClick = onRetry) { Text("Try again") }
                     }
                     TextButton(onClick = onClose) { Text("Close") }
+                }
+            }
+        }
+    }
+}
+
+/** Find and replace, opened from the bar's Find button. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun FindReplaceDialog(
+    body: String,
+    onReplaceFirst: (String, String) -> Int,
+    onReplaceAll: (String, String) -> Int,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var replacement by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    val count = remember(query, body) { com.example.notely.domain.FindReplace.count(body, query) }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Find and replace", style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it; message = null },
+                    label = { Text("Find") },
+                    singleLine = true
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = replacement,
+                    onValueChange = { replacement = it },
+                    label = { Text("Replace with") },
+                    singleLine = true
+                )
+                Text(
+                    text = when {
+                        query.isEmpty() -> "Type what to look for."
+                        count == 0 -> "No matches."
+                        count == 1 -> "1 match"
+                        else -> "$count matches"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            val replaced = onReplaceFirst(query, replacement)
+                            message = if (replaced == 0) "No matches." else "Replaced 1."
+                        },
+                        enabled = count > 0
+                    ) { Text("Replace") }
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            val replaced = onReplaceAll(query, replacement)
+                            message = if (replaced == 0) "No matches." else "Replaced $replaced."
+                        },
+                        enabled = count > 0
+                    ) { Text("Replace all") }
+                    androidx.compose.material3.OutlinedButton(onClick = onDismiss) { Text("Done") }
                 }
             }
         }

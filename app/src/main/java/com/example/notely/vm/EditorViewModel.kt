@@ -102,6 +102,34 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    /** How many times [query] appears in the note, for the find dialog's counter. */
+    fun countMatches(query: String): Int = com.example.notely.domain.FindReplace.count(_state.value.body, query)
+
+    /** Replaces every match as one undoable edit, with the formatting moved along with the text. */
+    fun replaceAll(query: String, replacement: String): Int {
+        val current = _state.value
+        val found = com.example.notely.domain.FindReplace.matches(current.body, query)
+        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceAll(current.body, query, replacement)
+        if (replaced == 0) return 0
+        val rich = com.example.notely.domain.RichSpansJson.decode(current.richSpans, current.body.length)
+        val shifted = com.example.notely.domain.FindReplace.shiftForReplacements(rich, found, replacement.length)
+        setBodyWithFormatting(nextBody, com.example.notely.domain.RichSpansJson.encode(shifted, nextBody.length))
+        return replaced
+    }
+
+    /** Replaces the first match at or after [fromIndex], as one undoable edit. */
+    fun replaceFirst(query: String, replacement: String, fromIndex: Int = 0): Int {
+        val current = _state.value
+        val found = com.example.notely.domain.FindReplace.matches(current.body, query)
+            .firstOrNull { it.first >= fromIndex } ?: return 0
+        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceFirst(current.body, query, replacement, fromIndex)
+        if (replaced == 0) return 0
+        val rich = com.example.notely.domain.RichSpansJson.decode(current.richSpans, current.body.length)
+        val shifted = com.example.notely.domain.FindReplace.shiftForReplacements(rich, listOf(found), replacement.length)
+        setBodyWithFormatting(nextBody, com.example.notely.domain.RichSpansJson.encode(shifted, nextBody.length))
+        return replaced
+    }
+
     fun setTitle(value: String) = edit(value, _state.value.body)
 
     fun setBody(value: String) = edit(_state.value.title, value)
