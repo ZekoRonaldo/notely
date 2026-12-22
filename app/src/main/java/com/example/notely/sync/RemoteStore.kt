@@ -4,7 +4,9 @@ package com.example.notely.sync
 data class RemoteFile(
     val fileId: String,
     val modifiedAt: Long,
-    val note: RemoteNote? = null
+    val note: RemoteNote? = null,
+    /** True when the file is in the app folder but cannot be read as a note. Never fatal. */
+    val unreadable: Boolean = false
 )
 
 /** One page of the change feed. */

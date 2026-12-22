@@ -38,7 +38,19 @@ class DriveStore @Inject constructor(
             all += page.files
             token = page.nextPageToken
         } while (token != null)
-        return all.mapNotNull { file -> download(file.id) }
+        // One unreadable file must never stop the rest of the folder from syncing.
+        return all.mapNotNull { file ->
+            try {
+                download(file.id)
+            } catch (e: RemoteException) {
+                val failure = e.failure
+                if (failure is SyncFailure.CorruptFile) {
+                    RemoteFile(fileId = file.id, modifiedAt = 0L, note = null, unreadable = true)
+                } else {
+                    throw e
+                }
+            }
+        }
     }
 
     override suspend fun download(fileId: String): RemoteFile? {
@@ -111,7 +123,16 @@ class DriveStore @Inject constructor(
                 if (change.removed) {
                     removed += id
                 } else {
-                    download(id)?.let { files += it }
+                    try {
+                        download(id)?.let { files += it }
+                    } catch (e: RemoteException) {
+                        val failure = e.failure
+                        if (failure is SyncFailure.CorruptFile) {
+                            files += RemoteFile(fileId = id, modifiedAt = 0L, note = null, unreadable = true)
+                        } else {
+                            throw e
+                        }
+                    }
                 }
             }
             newStart = page.newStartPageToken ?: newStart

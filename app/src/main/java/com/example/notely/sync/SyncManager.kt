@@ -33,6 +33,8 @@ class SyncManager @Inject constructor(
         val lastPushed: Int = 0,
         val lastPulled: Int = 0,
         val lastFailure: String? = null,
+        /** Files in the app folder that could not be read and were skipped. */
+        val lastSkipped: Int = 0,
         val message: String? = null
     )
 
@@ -102,6 +104,11 @@ class SyncManager @Inject constructor(
                     is SyncOutcome.PartlyDone -> outcome.pulled
                     else -> 0
                 },
+                lastSkipped = when (outcome) {
+                    is SyncOutcome.Success -> outcome.skipped
+                    is SyncOutcome.PartlyDone -> outcome.skipped
+                    else -> 0
+                },
                 lastFailure = when (outcome) {
                     is SyncOutcome.Success -> null
                     is SyncOutcome.PartlyDone -> describe(outcome.failure)
@@ -114,23 +121,66 @@ class SyncManager @Inject constructor(
         return outcome
     }
 
+    /**
+     * The files in the app folder this app cannot read, so the UI can show the count before anything
+     * is deleted. A failure to list them comes back as a message, not an exception.
+     */
+    suspend fun unreadableFiles(): Pair<List<String>, String?> = try {
+        engine.unreadableFiles() to null
+    } catch (e: RemoteException) {
+        emptyList<String>() to describe(e.failure)
+    }
+
+    /**
+     * Removes the files this app cannot read. Only those: every readable note stays where it is.
+     * Returns how many went and a sentence for the screen.
+     */
+    suspend fun repair(): Pair<Int, String> {
+        val (ids, error) = unreadableFiles()
+        if (error != null) return 0 to error
+        if (ids.isEmpty()) return 0 to "Nothing to repair: every file in the app folder can be read."
+        var deleted = 0
+        for (id in ids) {
+            try {
+                engine.deleteFile(id)
+                deleted++
+            } catch (e: RemoteException) {
+                return deleted to "Removed $deleted of ${ids.size} files, then Google said: " + describe(e.failure)
+            }
+        }
+        val noun = if (deleted == 1) "file" else "files"
+        return deleted to "Removed $deleted unreadable $noun from the app folder. Nothing else was touched."
+    }
+
     fun describe(outcome: SyncOutcome): String = when (outcome) {
         is SyncOutcome.Success -> when {
-            outcome.pushed == 0 && outcome.pulled == 0 && outcome.deleted == 0 ->
-                "Everything is already up to date"
+            outcome.pushed == 0 && outcome.pulled == 0 && outcome.deleted == 0 &&
+                outcome.skipped == 0 -> "Everything is already up to date"
 
             else -> buildString {
                 append("Synced: ${outcome.pushed} sent, ${outcome.pulled} received")
                 if (outcome.deleted > 0) append(", ${outcome.deleted} removed")
                 if (outcome.conflicts > 0) append(", ${outcome.conflicts} kept as conflict copies")
+                if (outcome.skipped > 0) {
+                    append(", ${outcome.skipped} unreadable file")
+                    if (outcome.skipped != 1) append("s")
+                    append(" skipped")
+                }
             }
         }
 
         SyncOutcome.NotConfigured -> NOT_CONFIGURED_MESSAGE
 
-        is SyncOutcome.PartlyDone ->
-            "Partly done: ${outcome.pushed} sent, ${outcome.pulled} received, ${outcome.failed} failed " +
-                "and will be tried again. " + describe(outcome.failure)
+        is SyncOutcome.PartlyDone -> buildString {
+            append("Partly done: ${outcome.pushed} sent, ${outcome.pulled} received, ${outcome.failed} failed ")
+            append("and will be tried again. ")
+            append(describe(outcome.failure))
+            if (outcome.skipped > 0) {
+                append(" ${outcome.skipped} unreadable file")
+                if (outcome.skipped != 1) append("s")
+                append(" skipped.")
+            }
+        }
 
         is SyncOutcome.Failed -> describe(outcome.failure)
     }

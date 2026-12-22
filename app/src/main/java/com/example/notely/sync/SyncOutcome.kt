@@ -7,7 +7,9 @@ sealed class SyncOutcome {
         val pulled: Int,
         val deleted: Int,
         val conflicts: Int,
-        val finishedAt: Long
+        val finishedAt: Long,
+        /** Files in the app folder that could not be read as notes. The run still succeeded. */
+        val skipped: Int = 0
     ) : SyncOutcome()
 
     data object NotConfigured : SyncOutcome()
@@ -20,6 +22,7 @@ sealed class SyncOutcome {
         val pulled: Int,
         val failed: Int,
         val failure: SyncFailure,
-        val finishedAt: Long
+        val finishedAt: Long,
+        val skipped: Int = 0
     ) : SyncOutcome()
 }
