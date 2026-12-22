@@ -42,6 +42,10 @@ interface NoteDao {
     )
     suspend fun markDirtyWhereRemoteMissing(remoteIds: List<String>): Int
 
+    /** The file this note points at is gone: put the note back in the queue, do not delete it. */
+    @Query("UPDATE notes SET syncState = 'DIRTY' WHERE remoteFileId = :fileId")
+    suspend fun markDirtyByRemoteFileId(fileId: String): Int
+
     @Query("UPDATE notes SET syncState = 'DIRTY' WHERE syncState = 'SYNCED'")
     suspend fun markAllSyncedDirty(): Int
 

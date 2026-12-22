@@ -60,7 +60,10 @@ class SyncEngine @Inject constructor(
             if (!stored.pageToken.isNullOrBlank()) {
                 try {
                     for (fileId in remote.changes(stored.pageToken).removedFileIds) {
-                        if (applyRemoval(fileId)) deleted++
+                        // A removal only says the cloud copy is gone. It is never permission to
+                        // delete a note: the text on this phone is now the only copy, so it goes
+                        // back in the queue and is uploaded again by this same run.
+                        notes.markDirtyForRemoteFile(fileId)
                     }
                 } catch (e: RemoteException) {
                     // Ignore: the full listing is the authority.
@@ -159,14 +162,6 @@ class SyncEngine @Inject constructor(
             MergeAction.KEEP_LOCAL_PUSH -> Counts()
             MergeAction.NOTHING -> Counts()
         }
-    }
-
-    /** A file that vanished from the change feed: honour it unless this device edited the note since. */
-    private suspend fun applyRemoval(fileId: String): Boolean {
-        val local = notes.byRemoteFileId(fileId) ?: return false
-        if (local.syncState == SyncState.DIRTY) return false
-        notes.deleteForever(local.id)
-        return true
     }
 
     private suspend fun pushNote(note: Note) {

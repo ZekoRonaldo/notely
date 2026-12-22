@@ -136,6 +136,12 @@ class NotesRepository @Inject constructor(
      * Marks every note that thought it was synced but whose file is not in [remoteIds] as dirty, so
      * this run pushes it again. Returns how many were put back in the queue.
      */
+    /**
+     * A file this note pointed at has gone from the folder. The note itself is not deleted: it goes
+     * back in the queue and is uploaded again, because his text is the only copy left.
+     */
+    suspend fun markDirtyForRemoteFile(fileId: String): Boolean = dao.markDirtyByRemoteFileId(fileId) > 0
+
     suspend fun reconcileWithRemote(remoteIds: Set<String>): Int =
         if (remoteIds.isEmpty()) dao.markAllSyncedDirty() else dao.markDirtyWhereRemoteMissing(remoteIds.toList())
 
