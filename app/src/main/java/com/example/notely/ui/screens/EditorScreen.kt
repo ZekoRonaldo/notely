@@ -310,6 +310,17 @@ fun EditorScreen(
                     .verticalScroll(scroll)
             ) {
             FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
+            if (panelOpen) {
+                FormattingSheet(
+                    tokens = tokens,
+                    state = formatState,
+                    onCommand = { command ->
+                        panelOpen = false
+                        runCommand(command)
+                    },
+                    onDismiss = { panelOpen = false }
+                )
+            }
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
