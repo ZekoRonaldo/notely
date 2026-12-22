@@ -313,6 +313,9 @@ fun SettingsScreen(
                     append("Last synced: ")
                         .append(if (sync.lastSyncAt > 0L) formatSyncTime(sync.lastSyncAt) else "never")
                         .append('\n')
+                    append("App folder: ").append(sync.lastListed).append(" file")
+                    if (sync.lastListed != 1) append('s')
+                    append(" listed\n")
                     if (sync.lastSkipped > 0) {
                         append("Skipped: ").append(sync.lastSkipped).append(" unreadable file")
                         if (sync.lastSkipped != 1) append('s')

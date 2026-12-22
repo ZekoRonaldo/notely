@@ -35,6 +35,8 @@ class SyncManager @Inject constructor(
         val lastFailure: String? = null,
         /** Files in the app folder that could not be read and were skipped. */
         val lastSkipped: Int = 0,
+        /** How many files the app folder showed on the last run. */
+        val lastListed: Int = 0,
         val message: String? = null
     )
 
@@ -111,6 +113,10 @@ class SyncManager @Inject constructor(
                 lastPulled = when (outcome) {
                     is SyncOutcome.Success -> outcome.pulled
                     is SyncOutcome.PartlyDone -> outcome.pulled
+                    else -> 0
+                },
+                lastListed = when (outcome) {
+                    is SyncOutcome.Success -> outcome.listed
                     else -> 0
                 },
                 lastSkipped = when (outcome) {

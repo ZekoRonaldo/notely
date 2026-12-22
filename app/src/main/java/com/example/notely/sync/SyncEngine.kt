@@ -33,12 +33,14 @@ class SyncEngine @Inject constructor(
         var conflicts = 0
         var failed = 0
         var skipped = 0
+        var listed = 0
         var firstFailure: SyncFailure? = null
 
         try {
             val pageToken = state.read().pageToken
             if (pageToken.isNullOrBlank()) {
                 val files = remote.listAll()
+                listed = files.size
                 for (file in files) {
                     if (file.unreadable) {
                         skipped++
@@ -55,6 +57,7 @@ class SyncEngine @Inject constructor(
                 var token: String? = pageToken
                 while (token != null) {
                     val page = remote.changes(token)
+                    listed += page.files.size
                     for (fileId in page.removedFileIds) {
                         if (applyRemoval(fileId)) deleted++
                     }
@@ -115,7 +118,7 @@ class SyncEngine @Inject constructor(
             SyncOutcome.PartlyDone(pushed, pulled, failed, failure, finishedAt, skipped)
         } else {
             state.recordRun(finishedAt, "ok")
-            SyncOutcome.Success(pushed, pulled, deleted, conflicts, finishedAt, skipped)
+            SyncOutcome.Success(pushed, pulled, deleted, conflicts, finishedAt, skipped, listed)
         }
     }
 

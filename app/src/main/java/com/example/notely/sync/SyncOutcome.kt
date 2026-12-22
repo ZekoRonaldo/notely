@@ -9,7 +9,9 @@ sealed class SyncOutcome {
         val conflicts: Int,
         val finishedAt: Long,
         /** Files in the app folder that could not be read as notes. The run still succeeded. */
-        val skipped: Int = 0
+        val skipped: Int = 0,
+        /** How many files the app folder listing returned. Zero here means Drive showed us none. */
+        val listed: Int = 0
     ) : SyncOutcome()
 
     data object NotConfigured : SyncOutcome()
