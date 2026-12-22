@@ -23,6 +23,9 @@ sealed class SyncFailure {
     /** Google answered with something we cannot fix by retrying. */
     data class ServerError(val status: Int, val message: String?) : SyncFailure()
 
+    /** A file in the app data folder that this app cannot read as a note. */
+    data class CorruptFile(val fileId: String, val detail: String) : SyncFailure()
+
     /** Some notes moved, others did not. The failed ones stay dirty for the next run. */
     data class Partial(val failed: Int, val total: Int, val reason: String) : SyncFailure()
 

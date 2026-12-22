@@ -280,6 +280,26 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // Everything about the last run in plain words, so a failure can be read back exactly.
+            Text(
+                "Sync details",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = buildString {
+                    append("Account: ").append(sync.email ?: "not signed in").append('\n')
+                    append("Scope requested: drive.appdata\n")
+                    append("Last run: ").append(sync.lastPushed).append(" sent, ")
+                        .append(sync.lastPulled).append(" received\n")
+                    append("Last synced: ")
+                        .append(if (sync.lastSyncAt > 0L) formatSyncTime(sync.lastSyncAt) else "never")
+                        .append('\n')
+                    append("Result: ").append(sync.lastFailure ?: "no failure recorded")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             HorizontalDivider()
             Text(
