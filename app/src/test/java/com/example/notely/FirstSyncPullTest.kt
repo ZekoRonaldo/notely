@@ -166,7 +166,7 @@ class FirstSyncPullTest {
         override suspend fun download(fileId: String, alt: String): ResponseBody =
             files.getValue(fileId).bytes.toResponseBody("application/json".toMediaType())
 
-        override suspend fun create(fields: String, body: RequestBody): DriveFile {
+        override suspend fun create(uploadType: String, fields: String, body: RequestBody): DriveFile {
             val buffer = Buffer()
             body.writeTo(buffer)
             val raw = buffer.readUtf8()
@@ -184,7 +184,7 @@ class FirstSyncPullTest {
             return meta(id)
         }
 
-        override suspend fun update(fileId: String, fields: String, body: RequestBody): DriveFile {
+        override suspend fun update(fileId: String, uploadType: String, fields: String, body: RequestBody): DriveFile {
             val buffer = Buffer()
             body.writeTo(buffer)
             val raw = buffer.readUtf8()

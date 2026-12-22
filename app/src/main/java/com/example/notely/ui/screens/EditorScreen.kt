@@ -306,12 +306,16 @@ fun EditorScreen(
             ),
             modifier = Modifier.padding(padding)
         ) {
+            Column(Modifier.fillMaxSize()) {
+            // The formatting bar is pinned here, under the app bar and outside the scrolling
+            // content, so it stays put while the note scrolls.
+            FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
             Column(
                 Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(scroll)
             ) {
-            FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
             if (findOpen) {
                 FindReplaceDialog(
                     body = state.body,
@@ -530,7 +534,9 @@ fun EditorScreen(
             }
 
             Box(Modifier.size(24.dp))
+                }
             }
+
         }
     }
 

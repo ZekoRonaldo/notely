@@ -349,7 +349,7 @@ fun SettingsScreen(
                                             "Anything they held cannot be recovered, but your notes on this phone are untouched."
                                     )
                                     Text(
-                                        text = repair.ids.joinToString("\n"),
+                                        text = repair.ids.joinToString("\n") { it.label },
                                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
                                     )
                                 }

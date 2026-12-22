@@ -10,7 +10,9 @@ data class DriveFile(
     val name: String? = null,
     val mimeType: String? = null,
     val modifiedTime: String? = null,
-    val trashed: Boolean = false
+    val trashed: Boolean = false,
+    /** Drive reports the size as a string of bytes. Zero is a file with nothing in it. */
+    val size: String? = null
 )
 
 @Serializable

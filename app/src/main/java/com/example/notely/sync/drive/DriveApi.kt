@@ -20,7 +20,7 @@ interface DriveApi {
     @GET("drive/v3/files")
     suspend fun listAppDataFiles(
         @Query("spaces") spaces: String = "appDataFolder",
-        @Query("fields") fields: String = "files(id,name,mimeType,modifiedTime,trashed),nextPageToken",
+        @Query("fields") fields: String = "files(id,name,mimeType,modifiedTime,trashed,size),nextPageToken",
         @Query("pageSize") pageSize: Int = 100,
         @Query("pageToken") pageToken: String? = null
     ): DriveFileList
@@ -28,7 +28,7 @@ interface DriveApi {
     @GET("drive/v3/files/{fileId}")
     suspend fun getFile(
         @Path("fileId") fileId: String,
-        @Query("fields") fields: String = "id,name,mimeType,modifiedTime,trashed"
+        @Query("fields") fields: String = "id,name,mimeType,modifiedTime,trashed,size"
     ): DriveFile
 
     @GET("drive/v3/files/{fileId}")
@@ -44,14 +44,19 @@ interface DriveApi {
      */
     @POST("upload/drive/v3/files")
     suspend fun create(
-        @Query("fields") fields: String = "id,name,mimeType,modifiedTime",
+        // uploadType=multipart is what tells the upload endpoint to read a multipart/related body:
+        // a metadata part and then the media part. Without it Drive creates the file from the
+        // request and stores no media, which is a zero-byte note that cannot be read back.
+        @Query("uploadType") uploadType: String = "multipart",
+        @Query("fields") fields: String = "id,name,mimeType,modifiedTime,size",
         @Body body: RequestBody
     ): DriveFile
 
     @PATCH("upload/drive/v3/files/{fileId}")
     suspend fun update(
         @Path("fileId") fileId: String,
-        @Query("fields") fields: String = "id,name,mimeType,modifiedTime",
+        @Query("uploadType") uploadType: String = "multipart",
+        @Query("fields") fields: String = "id,name,mimeType,modifiedTime,size",
         @Body body: RequestBody
     ): DriveFile
 

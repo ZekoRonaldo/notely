@@ -46,7 +46,7 @@ private class FakeDriveApi : DriveApi {
         return content.toResponseBody("application/json".toMediaType())
     }
 
-    override suspend fun create(fields: String, body: RequestBody): DriveFile {
+    override suspend fun create(uploadType: String, fields: String, body: RequestBody): DriveFile {
         val (metadata, media) = partsOf(body)
         if (!metadata.contains("\"appDataFolder\"")) {
             throw HttpException(Response.error<Any>(400, "bad metadata".toResponseBody("text/plain".toMediaType())))
@@ -59,7 +59,7 @@ private class FakeDriveApi : DriveApi {
         return DriveFile(id, name(id), "application/json", "2026-01-01T00:00:00Z")
     }
 
-    override suspend fun update(fileId: String, fields: String, body: RequestBody): DriveFile {
+    override suspend fun update(fileId: String, uploadType: String, fields: String, body: RequestBody): DriveFile {
         val (_, media) = partsOf(body)
         if (media.isBlank()) {
             throw HttpException(Response.error<Any>(400, "empty media".toResponseBody("text/plain".toMediaType())))

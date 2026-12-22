@@ -1,5 +1,6 @@
 package com.example.notely.sync
 
+
 import com.example.notely.sync.auth.GoogleAuthManager
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -140,10 +141,18 @@ class SyncManager @Inject constructor(
      * The files in the app folder this app cannot read, so the UI can show the count before anything
      * is deleted. A failure to list them comes back as a message, not an exception.
      */
-    suspend fun unreadableFiles(): Pair<List<String>, String?> = try {
-        engine.unreadableFiles() to null
+    suspend fun unreadableFiles(): Pair<List<UnreadableFile>, String?> = try {
+        engine.unreadableFiles().map { UnreadableFile(it.fileId, describeFile(it)) } to null
     } catch (e: RemoteException) {
-        emptyList<String>() to describe(e.failure)
+        emptyList<UnreadableFile>() to describe(e.failure)
+    }
+
+    /** One unreadable file as the repair list shows it: its name in Drive and how big it is. */
+    data class UnreadableFile(val fileId: String, val label: String)
+
+    private fun describeFile(file: RemoteFile): String {
+        val name = file.name ?: file.fileId
+        return name + " · " + file.sizeBytes + " bytes"
     }
 
     /**
@@ -155,7 +164,7 @@ class SyncManager @Inject constructor(
         if (error != null) return 0 to error
         if (ids.isEmpty()) return 0 to "Nothing to repair: every file in the app folder can be read."
         var deleted = 0
-        for (id in ids) {
+        for (id in ids.map { it.fileId }) {
             try {
                 engine.deleteFile(id)
                 deleted++

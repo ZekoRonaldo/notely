@@ -45,7 +45,14 @@ class DriveStore @Inject constructor(
             } catch (e: RemoteException) {
                 val failure = e.failure
                 if (failure is SyncFailure.CorruptFile) {
-                    RemoteFile(fileId = file.id, modifiedAt = 0L, note = null, unreadable = true)
+                    RemoteFile(
+                        fileId = file.id,
+                        modifiedAt = 0L,
+                        note = null,
+                        unreadable = true,
+                        name = file.name,
+                        sizeBytes = file.size?.toLongOrNull() ?: 0L
+                    )
                 } else {
                     throw e
                 }
@@ -63,7 +70,13 @@ class DriveStore @Inject constructor(
             throw RemoteException(SyncFailure.CorruptFile(fileId, e.message ?: "not a note"))
         }
         val meta = call { api.getFile(fileId) }
-        return RemoteFile(fileId = fileId, modifiedAt = meta.modifiedTime.toEpochMillis(), note = note)
+        return RemoteFile(
+            fileId = fileId,
+            modifiedAt = meta.modifiedTime.toEpochMillis(),
+            note = note,
+            name = meta.name,
+            sizeBytes = meta.size?.toLongOrNull() ?: text.length.toLong()
+        )
     }
 
     override suspend fun create(note: RemoteNote): RemoteFile {
@@ -128,7 +141,14 @@ class DriveStore @Inject constructor(
                     } catch (e: RemoteException) {
                         val failure = e.failure
                         if (failure is SyncFailure.CorruptFile) {
-                            files += RemoteFile(fileId = id, modifiedAt = 0L, note = null, unreadable = true)
+                            files += RemoteFile(
+                                fileId = id,
+                                modifiedAt = 0L,
+                                note = null,
+                                unreadable = true,
+                                name = null,
+                                sizeBytes = 0L
+                            )
                         } else {
                             throw e
                         }

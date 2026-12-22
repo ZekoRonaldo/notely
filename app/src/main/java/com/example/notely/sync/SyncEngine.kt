@@ -123,8 +123,8 @@ class SyncEngine @Inject constructor(
     }
 
     /** Files in the app folder that cannot be read as notes, so the UI can offer to remove them. */
-    suspend fun unreadableFiles(): List<String> =
-        remote.listAll().filter { it.unreadable }.map { it.fileId }
+    suspend fun unreadableFiles(): List<RemoteFile> =
+        remote.listAll().filter { it.unreadable }
 
     /** Removes one file from the app folder. Used only by the repair action. */
     suspend fun deleteFile(fileId: String) = remote.delete(fileId)

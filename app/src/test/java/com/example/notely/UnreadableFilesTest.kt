@@ -115,15 +115,16 @@ class UnreadableFilesTest {
         val engine = engine()
 
         val unreadable = engine.unreadableFiles()
-        assertEquals(listOf("file-empty"), unreadable)
+        assertEquals(listOf("file-empty"), unreadable.map { it.fileId })
+        assertEquals("Drive reports it as an empty file", 0L, unreadable.single().sizeBytes)
 
-        unreadable.forEach { engine.deleteFile(it) }
+        unreadable.forEach { engine.deleteFile(it.fileId) }
 
         val left = store.listAll()
         assertEquals("the two readable files stay", 2, left.size)
         assertEquals(listOf("Keep me", "Keep me too"), left.mapNotNull { it.note?.title }.sorted())
         assertTrue("nothing is unreadable now", left.none { it.unreadable })
-        assertEquals(emptyList<String>(), engine.unreadableFiles())
+        assertEquals(emptyList<String>(), engine.unreadableFiles().map { it.fileId })
     }
 
     @Test
@@ -131,7 +132,7 @@ class UnreadableFilesTest {
         drive.putEmpty("file-empty")
         drive.putNote(RemoteNote(id = "r1", title = "Only note", body = "body"))
         val engine = engine()
-        engine.unreadableFiles().forEach { engine.deleteFile(it) }
+        engine.unreadableFiles().forEach { engine.deleteFile(it.fileId) }
 
         val outcome = engine.sync()
 
@@ -172,13 +173,13 @@ class UnreadableFilesTest {
             return body.toResponseBody("application/json".toMediaType())
         }
 
-        override suspend fun create(fields: String, body: RequestBody): DriveFile {
+        override suspend fun create(uploadType: String, fields: String, body: RequestBody): DriveFile {
             val id = "file-${next++}"
             files[id] = "{}"
             return getFile(id, fields)
         }
 
-        override suspend fun update(fileId: String, fields: String, body: RequestBody): DriveFile =
+        override suspend fun update(fileId: String, uploadType: String, fields: String, body: RequestBody): DriveFile =
             getFile(fileId, fields)
 
         override suspend fun delete(fileId: String): Response<Unit> {

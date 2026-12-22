@@ -6,7 +6,11 @@ data class RemoteFile(
     val modifiedAt: Long,
     val note: RemoteNote? = null,
     /** True when the file is in the app folder but cannot be read as a note. Never fatal. */
-    val unreadable: Boolean = false
+    val unreadable: Boolean = false,
+    /** The file's name in Drive, for the repair list. */
+    val name: String? = null,
+    /** What Drive says the file holds. Zero means the upload wrote nothing. */
+    val sizeBytes: Long = 0
 )
 
 /** One page of the change feed. */

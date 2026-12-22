@@ -83,7 +83,7 @@ class SettingsViewModel @Inject constructor(
     data class RepairState(
         val open: Boolean = false,
         val checking: Boolean = false,
-        val ids: List<String> = emptyList(),
+        val ids: List<SyncManager.UnreadableFile> = emptyList(),
         val message: String? = null
     )
 

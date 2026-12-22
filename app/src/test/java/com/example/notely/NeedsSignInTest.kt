@@ -111,9 +111,9 @@ class NeedsSignInTest {
 
         override suspend fun download(fileId: String, alt: String): ResponseBody = reject()
 
-        override suspend fun create(fields: String, body: RequestBody): DriveFile = reject()
+        override suspend fun create(uploadType: String, fields: String, body: RequestBody): DriveFile = reject()
 
-        override suspend fun update(fileId: String, fields: String, body: RequestBody): DriveFile = reject()
+        override suspend fun update(fileId: String, uploadType: String, fields: String, body: RequestBody): DriveFile = reject()
 
         override suspend fun delete(fileId: String): Response<Unit> = reject()
 
