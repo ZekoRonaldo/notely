@@ -67,6 +67,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val hasKey by viewModel.hasGeminiKey.collectAsStateWithLifecycle()
     val sync by viewModel.syncState.collectAsStateWithLifecycle()
+    val repair by viewModel.repair.collectAsStateWithLifecycle()
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
     var modelText by remember(settings.geminiModel) { mutableStateOf(settings.geminiModel) }
@@ -271,6 +272,7 @@ fun SettingsScreen(
                             Text(if (sync.running) "Syncing…" else "Sync now")
                         }
                         OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+                        OutlinedButton(onClick = { viewModel.checkForRepair() }) { Text("Repair") }
                     }
                 }
             }
@@ -300,12 +302,56 @@ fun SettingsScreen(
                     append("Last synced: ")
                         .append(if (sync.lastSyncAt > 0L) formatSyncTime(sync.lastSyncAt) else "never")
                         .append('\n')
+                    if (sync.lastSkipped > 0) {
+                        append("Skipped: ").append(sync.lastSkipped).append(" unreadable file")
+                        if (sync.lastSkipped != 1) append('s')
+                        append('\n')
+                    }
                     append("Result: ").append(sync.lastFailure ?: "no failure recorded")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            // Repair: what the app folder holds that cannot be read, and removing just those files.
+            if (repair.open) {
+                Dialog(onDismissRequest = { viewModel.dismissRepair() }) {
+                    Surface(shape = MaterialTheme.shapes.large) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("Repair the app folder", style = MaterialTheme.typography.titleMedium)
+                            when {
+                                repair.checking -> Text("Checking the app folder…")
+                                repair.message != null -> Text(repair.message!!)
+                                repair.ids.isEmpty() -> Text("Nothing to repair: every file in the app folder can be read.")
+                                else -> {
+                                    Text(
+                                        text = "Found " + repair.ids.size + " file" +
+                                            (if (repair.ids.size == 1) "" else "s") +
+                                            " in the app folder that cannot be read as a note. " +
+                                            "Removing them lets the rest of your notes sync again. " +
+                                            "Anything they held cannot be recovered, but your notes on this phone are untouched."
+                                    )
+                                    Text(
+                                        text = repair.ids.joinToString("\n"),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!repair.checking && repair.message == null && repair.ids.isNotEmpty()) {
+                                    Button(onClick = { viewModel.confirmRepair() }) {
+                                        Text("Remove " + repair.ids.size + " file" + (if (repair.ids.size == 1) "" else "s"))
+                                    }
+                                }
+                                OutlinedButton(onClick = { viewModel.dismissRepair() }) { Text("Close") }
+                            }
+                        }
+                    }
+                }
+            }
             // The last crash, kept on disk by CrashRecorder, so a crash on his phone can be read
             // and copied out instead of vanishing with the process.
             val context = LocalContext.current

@@ -32,6 +32,7 @@ class SyncEngine @Inject constructor(
         var deleted = 0
         var conflicts = 0
         var failed = 0
+        var skipped = 0
         var firstFailure: SyncFailure? = null
 
         try {
@@ -39,6 +40,10 @@ class SyncEngine @Inject constructor(
             if (pageToken.isNullOrBlank()) {
                 val files = remote.listAll()
                 for (file in files) {
+                    if (file.unreadable) {
+                        skipped++
+                        continue
+                    }
                     val note = file.note ?: continue
                     val counts = applyRemote(note, file)
                     pulled += counts.pulled
@@ -54,6 +59,10 @@ class SyncEngine @Inject constructor(
                         if (applyRemoval(fileId)) deleted++
                     }
                     for (file in page.files) {
+                        if (file.unreadable) {
+                            skipped++
+                            continue
+                        }
                         val note = file.note ?: continue
                         val counts = applyRemote(note, file)
                         pulled += counts.pulled
@@ -103,12 +112,19 @@ class SyncEngine @Inject constructor(
         return if (failed > 0 && failure != null) {
             // A run that failed to move anything does not get a last-synced stamp: the stamp is a
             // claim that the round trip happened, and a failed one did not.
-            SyncOutcome.PartlyDone(pushed, pulled, failed, failure, finishedAt)
+            SyncOutcome.PartlyDone(pushed, pulled, failed, failure, finishedAt, skipped)
         } else {
             state.recordRun(finishedAt, "ok")
-            SyncOutcome.Success(pushed, pulled, deleted, conflicts, finishedAt)
+            SyncOutcome.Success(pushed, pulled, deleted, conflicts, finishedAt, skipped)
         }
     }
+
+    /** Files in the app folder that cannot be read as notes, so the UI can offer to remove them. */
+    suspend fun unreadableFiles(): List<String> =
+        remote.listAll().filter { it.unreadable }.map { it.fileId }
+
+    /** Removes one file from the app folder. Used only by the repair action. */
+    suspend fun deleteFile(fileId: String) = remote.delete(fileId)
 
     private fun Throwable.failureOrOffline(): SyncFailure =
         if (this is RemoteException) failure else SyncFailure.Offline

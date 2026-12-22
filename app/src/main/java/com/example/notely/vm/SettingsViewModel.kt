@@ -79,6 +79,35 @@ class SettingsViewModel @Inject constructor(
 
     fun syncNow() = viewModelScope.launch { syncManager.syncNow() }
 
+    /** What the repair dialog shows: the unreadable files found, and what happened once removed. */
+    data class RepairState(
+        val open: Boolean = false,
+        val checking: Boolean = false,
+        val ids: List<String> = emptyList(),
+        val message: String? = null
+    )
+
+    private val _repair = MutableStateFlow(RepairState())
+    val repair: StateFlow<RepairState> = _repair
+
+    /** Looks for files in the app folder this app cannot read, before anything is deleted. */
+    fun checkForRepair() = viewModelScope.launch {
+        _repair.value = RepairState(open = true, checking = true)
+        val (ids, error) = syncManager.unreadableFiles()
+        _repair.value = RepairState(open = true, checking = false, ids = ids, message = error)
+    }
+
+    /** Deletes only the unreadable files, then syncs so the good ones come down straight away. */
+    fun confirmRepair() = viewModelScope.launch {
+        val (deleted, message) = syncManager.repair()
+        _repair.value = RepairState(open = true, checking = false, ids = emptyList(), message = message)
+        if (deleted > 0) syncManager.syncNow()
+    }
+
+    fun dismissRepair() {
+        _repair.value = RepairState()
+    }
+
     fun signOut() = viewModelScope.launch { syncManager.onSignedOut() }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
