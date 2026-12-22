@@ -1,14 +1,13 @@
 package com.example.notely.sync.drive
 
-import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
-import retrofit2.http.Part
+import retrofit2.http.Body
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -38,20 +37,22 @@ interface DriveApi {
         @Query("alt") alt: String = "media"
     ): ResponseBody
 
-    @Multipart
+    /**
+     * A Drive multipart upload is multipart/related: a metadata part, then the media part. The body is
+     * built in DriveStore because OkHttp's MultipartBody writes multipart/form-data, which Drive does
+     * not parse the same way and answers by storing an empty file.
+     */
     @POST("upload/drive/v3/files")
     suspend fun create(
         @Query("fields") fields: String = "id,name,mimeType,modifiedTime",
-        @Part metadata: MultipartBody.Part,
-        @Part media: MultipartBody.Part
+        @Body body: RequestBody
     ): DriveFile
 
-    @Multipart
     @PATCH("upload/drive/v3/files/{fileId}")
     suspend fun update(
         @Path("fileId") fileId: String,
         @Query("fields") fields: String = "id,name,mimeType,modifiedTime",
-        @Part media: MultipartBody.Part
+        @Body body: RequestBody
     ): DriveFile
 
     @DELETE("drive/v3/files/{fileId}")

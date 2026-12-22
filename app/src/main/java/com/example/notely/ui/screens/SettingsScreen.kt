@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,12 +33,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -48,6 +52,7 @@ import com.example.notely.domain.NoteStyleId
 import com.example.notely.domain.StyleMode
 import com.example.notely.sync.SyncManager
 import com.example.notely.domain.ThemeMode
+import com.example.notely.util.CrashRecorder
 import com.example.notely.vm.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -300,6 +305,56 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            // The last crash, kept on disk by CrashRecorder, so a crash on his phone can be read
+            // and copied out instead of vanishing with the process.
+            val context = LocalContext.current
+            var crashLog by remember { mutableStateOf<String?>(null) }
+            var showCrash by remember { mutableStateOf(false) }
+            var copied by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { crashLog = CrashRecorder.last(context) }
+            HorizontalDivider()
+            Text(
+                "Crash log",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = crashLog?.let { CrashRecorder.summary(context) ?: "A crash was recorded." }
+                    ?: "No crash recorded since this build was installed.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (crashLog != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showCrash = true; copied = false }) { Text("Show last crash") }
+                    OutlinedButton(onClick = { CrashRecorder.clear(context); crashLog = null }) { Text("Clear") }
+                }
+            }
+            if (showCrash) {
+                Dialog(onDismissRequest = { showCrash = false }) {
+                    Surface(shape = MaterialTheme.shapes.large) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Last crash", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = crashLog.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    clipboard?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText("Notely crash log", crashLog.orEmpty())
+                                    )
+                                    copied = true
+                                }) { Text(if (copied) "Copied" else "Copy") }
+                                OutlinedButton(onClick = { showCrash = false }) { Text("Close") }
+                            }
+                        }
+                    }
+                }
+            }
 
             HorizontalDivider()
             Text(

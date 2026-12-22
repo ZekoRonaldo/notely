@@ -8,12 +8,13 @@ import com.example.notely.sync.RemoteStore
 import com.example.notely.sync.SyncFailure
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 
@@ -55,24 +56,36 @@ class DriveStore @Inject constructor(
 
     override suspend fun create(note: RemoteNote): RemoteFile {
         val payload = json.encodeToString(RemoteNote.serializer(), note)
-        // Drive wants a File resource here, not the note: without parents the upload lands outside
-        // the app data folder and the listing can never see it again.
-        val metadataPart = MultipartBody.Part.createFormData(
-            "metadata",
-            null,
-            driveFileMetadata(note.id).toRequestBody(jsonType)
-        )
-        val mediaPart = MultipartBody.Part.createFormData("file", "note-${note.id}.json", payload.toRequestBody(jsonType))
-        val created = call { api.create(metadata = metadataPart, media = mediaPart) }
+        val body = relatedBody(driveFileMetadata(note.id), payload)
+        val created = call { api.create(body = body) }
         return RemoteFile(created.id, created.modifiedTime.toEpochMillis(), note)
     }
 
-
     override suspend fun update(fileId: String, note: RemoteNote): RemoteFile {
         val payload = json.encodeToString(RemoteNote.serializer(), note)
-        val mediaPart = MultipartBody.Part.createFormData("file", "note-${note.id}.json", payload.toRequestBody(jsonType))
-        val updated = call { api.update(fileId = fileId, media = mediaPart) }
+        // The metadata part of an update can be empty: the file already has its name and parent.
+        val body = relatedBody("{}", payload)
+        val updated = call { api.update(fileId = fileId, body = body) }
         return RemoteFile(updated.id, updated.modifiedTime.toEpochMillis(), note)
+    }
+
+    /**
+     * Drive's multipart upload, built by hand: multipart/related with a JSON metadata part and then
+     * the media part, each with its own content type. OkHttp's MultipartBody writes
+     * multipart/form-data, and Drive answers that by accepting the metadata and storing an empty file.
+     */
+    internal fun relatedBody(metadataJson: String, mediaJson: String): RequestBody {
+        val boundary = "notely-" + UUID.randomUUID().toString().replace("-", "")
+        val text = buildString {
+            append("--").append(boundary).append("\r\n")
+            append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+            append(metadataJson).append("\r\n")
+            append("--").append(boundary).append("\r\n")
+            append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
+            append(mediaJson).append("\r\n")
+            append("--").append(boundary).append("--\r\n")
+        }
+        return text.toRequestBody("multipart/related; boundary=$boundary".toMediaType())
     }
 
     override suspend fun delete(fileId: String) {
