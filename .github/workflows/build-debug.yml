@@ -95,6 +95,7 @@ jobs:
             out/notely-debug-${{ steps.version.outputs.name }}.apk
             out/notely-debug-${{ steps.version.outputs.name }}.apk.sha256
             app/build/reports/lint-results-debug.txt
+            app/build/ui-screenshots/*.png
           if-no-files-found: error
 
       # Pull requests get the artifact above and nothing else; only main publishes a release,
