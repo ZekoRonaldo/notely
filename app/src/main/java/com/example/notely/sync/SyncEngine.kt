@@ -101,8 +101,8 @@ class SyncEngine @Inject constructor(
         val finishedAt = clock.now()
         val failure = firstFailure
         return if (failed > 0 && failure != null) {
-            val outcome = SyncFailure.Partial(failed, pushed + pulled, failure.toString())
-            state.recordRun(finishedAt, "partial: $failed failed")
+            // A run that failed to move anything does not get a last-synced stamp: the stamp is a
+            // claim that the round trip happened, and a failed one did not.
             SyncOutcome.PartlyDone(pushed, pulled, failed, failure, finishedAt)
         } else {
             state.recordRun(finishedAt, "ok")

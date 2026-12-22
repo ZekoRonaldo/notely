@@ -75,7 +75,20 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.notely.ai.AiAction
 import com.example.notely.ai.PromptTemplates
+import com.example.notely.domain.BlockType
+import com.example.notely.domain.FormattingActions
+import com.example.notely.domain.InlineType
 import com.example.notely.domain.Note
+import com.example.notely.domain.RichSpansJson
+import com.example.notely.domain.RichText
+import com.example.notely.ui.editor.FormatCommand
+import com.example.notely.ui.editor.FormatState
+import com.example.notely.ui.editor.FormattingBar
+import com.example.notely.ui.editor.FormattingPanel
+import com.example.notely.ui.editor.RichTextStyle
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import com.example.notely.ui.editor.editorFrame
 import com.example.notely.ui.editor.readableInk
 import com.example.notely.ui.theme.LocalIsDarkTheme
@@ -92,7 +105,84 @@ fun EditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ai by viewModel.ai.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
+    val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
+    val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
     var bodyValue by remember(state.id) { mutableStateOf(TextFieldValue(state.body)) }
+    val rich = remember(state.richSpans, state.body.length) {
+        RichSpansJson.decode(state.richSpans, state.body.length)
+    }
+    val richTransformation = remember(rich, tokens.id, skin.bodySize, skin.bodyLineHeight) {
+        VisualTransformation { text ->
+            TransformedText(
+                RichTextStyle.annotated(text.text, rich, tokens, skin.bodySize, skin.bodyLineHeight),
+                OffsetMapping.Identity
+            )
+        }
+    }
+    var panelOpen by remember { mutableStateOf(false) }
+    var typingFormats by remember { mutableStateOf(setOf<InlineType>()) }
+    val selection = bodyValue.selection
+    val selStart = minOf(selection.start, selection.end).coerceIn(0, state.body.length)
+    val selEnd = maxOf(selection.start, selection.end).coerceIn(0, state.body.length)
+    val formatState = FormatState(
+        bold = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.BOLD),
+        italic = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.ITALIC),
+        underline = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.UNDERLINE),
+        strike = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.STRIKE),
+        mixed = FormattingActions.isMixed(rich, selStart, selEnd, InlineType.BOLD),
+        canUndo = state.canUndo,
+        canRedo = state.canRedo,
+        block = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.type ?: BlockType.PARAGRAPH
+    )
+    fun commit(next: RichText, nextBody: String = state.body) {
+        viewModel.setRichSpansOnly(RichSpansJson.encode(next, nextBody.length))
+    }
+    fun runCommand(command: FormatCommand) {
+        when (command) {
+            is FormatCommand.Toggle -> {
+                if (selEnd > selStart) {
+                    commit(FormattingActions.toggleInline(rich, state.body.length, selStart, selEnd, command.type, command.value))
+                } else {
+                    typingFormats = if (command.type in typingFormats) typingFormats - command.type else typingFormats + command.type
+                }
+            }
+            is FormatCommand.Apply -> {
+                if (selEnd > selStart) {
+                    commit(FormattingActions.applyInline(rich, state.body.length, selStart, selEnd, command.type, command.value))
+                } else {
+                    typingFormats = typingFormats + command.type
+                }
+            }
+            is FormatCommand.Block -> commit(
+                FormattingActions.setBlock(rich, state.body, selStart, selEnd, command.type)
+            )
+            FormatCommand.Indent -> {
+                val level = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.level ?: 0
+                commit(FormattingActions.setBlock(rich, state.body, selStart, selEnd, BlockType.BULLET, level + 1))
+            }
+            FormatCommand.Outdent -> {
+                val level = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.level ?: 0
+                commit(FormattingActions.setBlock(rich, state.body, selStart, selEnd, BlockType.BULLET, (level - 1).coerceAtLeast(0)))
+            }
+            FormatCommand.ClearFormatting -> commit(
+                FormattingActions.clearInline(rich, state.body.length, selStart, selEnd)
+            )
+            FormatCommand.Undo -> viewModel.undo()
+            FormatCommand.Redo -> viewModel.redo()
+            FormatCommand.OpenPanel -> panelOpen = true
+            FormatCommand.ClosePanel -> panelOpen = false
+            FormatCommand.InsertDivider -> {
+                val insert = if (state.body.isEmpty() || state.body.endsWith("\n")) "\n" else "\n\n"
+                val nextBody = state.body.substring(0, selStart) + insert + state.body.substring(selStart)
+                val shifted = rich.shifted(selStart, 0, insert.length)
+                val blockStart = selStart + insert.length - 1
+                val withRule = FormattingActions.setBlock(shifted, nextBody, blockStart, blockStart + 1, BlockType.DIVIDER)
+                bodyValue = TextFieldValue(nextBody, androidx.compose.ui.text.TextRange(blockStart + 1))
+                viewModel.setBodyWithFormatting(nextBody, RichSpansJson.encode(withRule, nextBody.length))
+            }
+            FormatCommand.Find, FormatCommand.Link, FormatCommand.InsertDateTime -> Unit
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(state.body) {
         if (state.body != bodyValue.text) {
             bodyValue = bodyValue.copy(text = state.body, selection = TextRange(state.body.length))
@@ -102,8 +192,6 @@ fun EditorScreen(
     var newItem by remember { mutableStateOf("") }
     var newLabel by remember { mutableStateOf("") }
     // The editor wears the note's style: same paper, same ink, same typeface, same header.
-    val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
-    val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
     val metaFields = com.example.notely.domain.StyleMetaJson.decode(state.styleMeta)
     val meta = com.example.notely.ui.styles.StyleMeta(
         author = metaFields.author,
@@ -221,6 +309,7 @@ fun EditorScreen(
                     .fillMaxSize()
                     .verticalScroll(scroll)
             ) {
+            FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
             TextField(
                 value = state.title,
                 onValueChange = viewModel::setTitle,
@@ -252,9 +341,26 @@ fun EditorScreen(
             )
             TextField(
                 value = bodyValue,
+                visualTransformation = richTransformation,
                 onValueChange = { newValue ->
+                    val old = bodyValue.text
+                    val new = newValue.text
+                    val edit = editBetween(old, new)
+                    var shifted = rich.shifted(edit.first, edit.second, edit.third)
+                    if (typingFormats.isNotEmpty() && edit.third > 0) {
+                        typingFormats.forEach { type ->
+                            shifted = RichText(
+                                shifted.inline + com.example.notely.domain.InlineSpan(
+                                    edit.first,
+                                    edit.first + edit.third,
+                                    type
+                                ),
+                                shifted.blocks
+                            )
+                        }
+                    }
                     bodyValue = newValue
-                    viewModel.setBody(newValue.text)
+                    viewModel.setBodyWithFormatting(new, RichSpansJson.encode(shifted, new.length))
                     val sel = newValue.selection
                     viewModel.setSelection(if (sel.collapsed) null else minOf(sel.start, sel.end)..(maxOf(sel.start, sel.end) - 1))
                 },
@@ -604,4 +710,33 @@ private fun AiSheetContent(
     }
 }
 
+/** The formatting sheet, shown while the bar's Aa button is open. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun FormattingSheet(
+    tokens: com.example.notely.ui.styles.StyleTokens,
+    state: FormatState,
+    onCommand: (FormatCommand) -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        FormattingPanel(tokens = tokens, state = state, onCommand = onCommand)
+    }
+}
 
+/**
+ * The change between two bodies: where it starts, how much was removed and how much was inserted.
+ * One place, so every edit shifts the spans the same way.
+ */
+private fun editBetween(old: String, new: String): Triple<Int, Int, Int> {
+    var prefix = 0
+    val max = minOf(old.length, new.length)
+    while (prefix < max && old[prefix] == new[prefix]) prefix++
+    var suffix = 0
+    while (suffix < max - prefix &&
+        old[old.length - 1 - suffix] == new[new.length - 1 - suffix]
+    ) suffix++
+    val removed = old.length - prefix - suffix
+    val inserted = new.length - prefix - suffix
+    return Triple(prefix, removed, inserted)
+}

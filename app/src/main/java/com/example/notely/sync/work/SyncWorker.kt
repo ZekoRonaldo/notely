@@ -31,6 +31,7 @@ class SyncWorker @AssistedInject constructor(
             is SyncFailure.RateLimited -> Result.retry()
             is SyncFailure.ServerError -> if (outcome.failure.status in 500..599) Result.retry() else Result.failure()
             is SyncFailure.Partial -> Result.success()
+            is SyncFailure.CorruptFile -> Result.success()
         }
     }
 }

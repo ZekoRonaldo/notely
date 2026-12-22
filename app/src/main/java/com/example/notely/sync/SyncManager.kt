@@ -29,6 +29,10 @@ class SyncManager @Inject constructor(
         val lastOutcome: String = "",
         val running: Boolean = false,
         val needsSignIn: Boolean = false,
+        /** What the last run actually moved, and why it failed if it did. */
+        val lastPushed: Int = 0,
+        val lastPulled: Int = 0,
+        val lastFailure: String? = null,
         val message: String? = null
     )
 
@@ -88,6 +92,22 @@ class SyncManager @Inject constructor(
                 lastSyncAt = stored.lastSyncAt,
                 lastOutcome = stored.lastOutcome,
                 needsSignIn = outcome is SyncOutcome.Failed && outcome.failure == SyncFailure.NeedsSignIn,
+                lastPushed = when (outcome) {
+                    is SyncOutcome.Success -> outcome.pushed
+                    is SyncOutcome.PartlyDone -> outcome.pushed
+                    else -> 0
+                },
+                lastPulled = when (outcome) {
+                    is SyncOutcome.Success -> outcome.pulled
+                    is SyncOutcome.PartlyDone -> outcome.pulled
+                    else -> 0
+                },
+                lastFailure = when (outcome) {
+                    is SyncOutcome.Success -> null
+                    is SyncOutcome.PartlyDone -> describe(outcome.failure)
+                    is SyncOutcome.Failed -> describe(outcome.failure)
+                    SyncOutcome.NotConfigured -> NOT_CONFIGURED_MESSAGE
+                },
                 message = describe(outcome)
             )
         }
@@ -126,6 +146,7 @@ class SyncManager @Inject constructor(
         is SyncFailure.RateLimited -> "Google asked to slow down. It will try again in a few minutes."
         SyncFailure.Offline -> "No connection. It will try again when the phone is back online."
         is SyncFailure.ServerError -> "Google returned an error (${failure.status}). It will try again later."
+        is SyncFailure.CorruptFile -> "A file in the app folder could not be read: " + failure.detail
         is SyncFailure.Partial -> "Some notes could not be synced."
     }
 

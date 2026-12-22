@@ -106,6 +106,36 @@ class EditorViewModel @Inject constructor(
 
     fun setBody(value: String) = edit(_state.value.title, value)
 
+    /**
+     * A body edit together with the formatting that now belongs to it. Text and spans are saved as
+     * one change and undone as one change, which is what the spec asks of undo.
+     */
+    fun setBodyWithFormatting(value: String, richJson: String?) {
+        val current = _state.value
+        if (current.body == value && current.richSpans == richJson) return
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _state.value = current.copy(
+            body = value,
+            richSpans = richJson,
+            canUndo = true,
+            canRedo = false
+        ).withCounts()
+        scheduleAutosave()
+    }
+
+    /** Formatting only, for a command that changes no characters. */
+    fun setRichSpansOnly(richJson: String?) {
+        val current = _state.value
+        if (current.richSpans == richJson) return
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _state.value = current.copy(richSpans = richJson, canUndo = true, canRedo = false)
+        scheduleAutosave()
+    }
+
     private fun edit(title: String, body: String) {
         val current = _state.value
         if (current.title == title && current.body == body) return
