@@ -85,6 +85,11 @@ class SyncManager @Inject constructor(
         }
         _state.update { it.copy(running = true, message = null) }
         val outcome = engine.sync()
+        if (outcome is SyncOutcome.Failed && outcome.failure == SyncFailure.NeedsSignIn) {
+            // Pause the background job until he signs in, instead of asking Google every 15 minutes.
+            // Signing in calls ensurePeriodic again.
+            scheduler.cancelAll()
+        }
         val stored = stateStore.read()
         _state.update {
             it.copy(

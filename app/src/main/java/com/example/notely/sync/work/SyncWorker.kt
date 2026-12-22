@@ -21,7 +21,17 @@ class SyncWorker @AssistedInject constructor(
     private val engine: SyncEngine
 ) : CoroutineWorker(appContext, params) {
 
-    override suspend fun doWork(): Result = when (val outcome = engine.sync()) {
+    override suspend fun doWork(): Result = try {
+        run()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        // A worker runs off the main thread; anything that escapes here is a process kill. The next
+        // run tries again, and the outcome is kept for the next time he opens Settings.
+        Result.failure()
+    }
+
+    private suspend fun run(): Result = when (val outcome = engine.sync()) {
         is SyncOutcome.Success, is SyncOutcome.PartlyDone -> Result.success()
         SyncOutcome.NotConfigured -> Result.success()
         is SyncOutcome.Failed -> when (outcome.failure) {
