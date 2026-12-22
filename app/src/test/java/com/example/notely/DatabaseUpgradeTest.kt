@@ -1,14 +1,15 @@
 package com.example.notely
 
 import android.content.Context
-import androidx.room.Database
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import java.io.File
 import com.example.notely.data.local.NotelyDatabase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,9 +29,15 @@ class DatabaseUpgradeTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "upgrade-test.db"
 
-    /** Read from the annotation, so this test never has to be edited when the schema moves. */
-    private val currentVersion: Int =
-        NotelyDatabase::class.java.getAnnotation(Database::class.java)?.version ?: 0
+    /**
+     * The schema this build exports, read from the exported schema files, so this test follows the
+     * database version instead of having to be edited every time it moves.
+     */
+    private val currentVersion: Int = File("schemas/com.example.notely.data.local.NotelyDatabase")
+        .listFiles()
+        .orEmpty()
+        .mapNotNull { it.name.removeSuffix(".json").toIntOrNull() }
+        .maxOrNull() ?: 0
 
     /** Schema 1: the table as the first release wrote it, before style, cardStyle and styleMeta. */
     private fun schemaOneDatabase(): SupportSQLiteDatabase {
@@ -86,6 +93,7 @@ class DatabaseUpgradeTest {
             .build()
 
         val support = db.openHelper.writableDatabase
+        assertTrue("the exported schemas have to be readable from the test", currentVersion >= 6)
         assertEquals("the upgrade must land on the current schema", currentVersion, support.version)
         support.query(
             "SELECT id, title, body, labels, pinned, color, syncState, remoteFileId FROM notes ORDER BY id"
