@@ -31,6 +31,20 @@ interface NoteDao {
     )
     fun search(query: String): Flow<List<NoteEntity>>
 
+    /**
+     * A note that believes it is on the server but whose file the folder listing did not return:
+     * the file is gone, so the note has to go up again. This is what stops the app reporting
+     * "up to date" against an empty folder.
+     */
+    @Query(
+        "UPDATE notes SET syncState = 'DIRTY' " +
+            "WHERE syncState = 'SYNCED' AND (remoteFileId IS NULL OR remoteFileId NOT IN (:remoteIds))"
+    )
+    suspend fun markDirtyWhereRemoteMissing(remoteIds: List<String>): Int
+
+    @Query("UPDATE notes SET syncState = 'DIRTY' WHERE syncState = 'SYNCED'")
+    suspend fun markAllSyncedDirty(): Int
+
     @Query("SELECT * FROM notes WHERE syncState != 'SYNCED'")
     suspend fun getPendingSync(): List<NoteEntity>
 

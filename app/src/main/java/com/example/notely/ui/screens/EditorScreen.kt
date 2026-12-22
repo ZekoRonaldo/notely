@@ -812,7 +812,13 @@ private fun FormattingSheet(
     onCommand: (FormatCommand) -> Unit,
     onDismiss: () -> Unit
 ) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    // The sheet takes the style's own surface and ink. Left on the app theme it was white on
+    // white inside a brown note, which is exactly as unreadable as it sounds.
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = tokens.base,
+        contentColor = tokens.text
+    ) {
         FormattingPanel(tokens = tokens, state = state, onCommand = onCommand)
     }
 }

@@ -37,45 +37,42 @@ class SyncEngine @Inject constructor(
         var firstFailure: SyncFailure? = null
 
         try {
-            val pageToken = state.read().pageToken
-            if (pageToken.isNullOrBlank()) {
-                val files = remote.listAll()
-                listed = files.size
-                for (file in files) {
-                    if (file.unreadable) {
-                        skipped++
-                        continue
-                    }
-                    val note = file.note ?: continue
-                    val counts = applyRemote(note, file)
-                    pulled += counts.pulled
-                    deleted += counts.deleted
-                    conflicts += counts.conflicts
+            // Always look at the whole folder first. The change feed can only say what happened
+            // since its token, so on its own it can never tell us that a file we believe in is
+            // gone, and a fresh install would hear nothing at all about files that already exist.
+            val stored = state.read()
+            val files = remote.listAll()
+            listed = files.size
+            for (file in files) {
+                if (file.unreadable) {
+                    skipped++
+                    continue
                 }
-                state.setPageToken(remote.startPageToken())
-            } else {
-                var token: String? = pageToken
-                while (token != null) {
-                    val page = remote.changes(token)
-                    listed += page.files.size
-                    for (fileId in page.removedFileIds) {
+                val note = file.note ?: continue
+                val counts = applyRemote(note, file)
+                pulled += counts.pulled
+                deleted += counts.deleted
+                conflicts += counts.conflicts
+            }
+
+            // Removals since the last run, from the feed. A stale token is not worth failing over:
+            // the listing above has already told us what exists.
+            if (!stored.pageToken.isNullOrBlank()) {
+                try {
+                    for (fileId in remote.changes(stored.pageToken).removedFileIds) {
                         if (applyRemoval(fileId)) deleted++
                     }
-                    for (file in page.files) {
-                        if (file.unreadable) {
-                            skipped++
-                            continue
-                        }
-                        val note = file.note ?: continue
-                        val counts = applyRemote(note, file)
-                        pulled += counts.pulled
-                        deleted += counts.deleted
-                        conflicts += counts.conflicts
-                    }
-                    token = page.nextPageToken
-                    if (token == null) state.setPageToken(page.newStartPageToken)
+                } catch (e: RemoteException) {
+                    // Ignore: the full listing is the authority.
                 }
             }
+
+            // A note that thinks it is uploaded but whose file is not in the folder has to go up
+            // again. Without this the app reports "already up to date" against an empty folder.
+            notes.reconcileWithRemote(files.map { it.fileId }.toSet())
+
+            // An empty folder has no position worth remembering.
+            state.setPageToken(if (files.isEmpty()) null else remote.startPageToken())
         } catch (e: RemoteException) {
             return SyncOutcome.Failed(e.failure)
         } catch (e: IOException) {
@@ -109,6 +106,10 @@ class SyncEngine @Inject constructor(
                 if (firstFailure == null) firstFailure = e.failureOrOffline()
             }
         }
+
+        // Remember where the folder is now, after this run's own uploads. A folder that is still
+        // empty has no position worth keeping, so a stale token cannot outlive the files it saw.
+        state.setPageToken(if (listed == 0 && pushed == 0 && deleted == 0) null else remote.startPageToken())
 
         val finishedAt = clock.now()
         val failure = firstFailure

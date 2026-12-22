@@ -194,13 +194,15 @@ class SyncEngineTest {
     }
 
     @Test
-    fun theSecondRunUsesTheChangeFeedInsteadOfListingEverything() = runBlocking {
+    fun everyRunLooksAtTheWholeFolderAndAsksForChangesWhenItHasAToken() = runBlocking {
         notes.create(title = "One", body = "first")
         engine.sync()
         engine.sync()
 
-        assertEquals("the first sync lists, later ones ask for changes", 1, remote.listAllCalls)
-        assertTrue(remote.changesCalls >= 1)
+        // The listing is the authority on what exists: a feed alone can never report a file that
+        // was deleted behind the app's back. The feed is asked as well, for removals.
+        assertEquals("every run lists the folder", 2, remote.listAllCalls)
+        assertTrue("a stored token means the feed is asked too", remote.changesCalls >= 1)
     }
 
     @Test

@@ -225,7 +225,8 @@ fun FormattingPanel(
                 Swatch(
                     colour = palette.text.getValue(key),
                     description = key,
-                    selected = false
+                    selected = false,
+                    border = tokens.chipBorder
                 ) { onCommand(FormatCommand.Apply(InlineType.FOREGROUND, key)) }
             }
         }
@@ -235,7 +236,8 @@ fun FormattingPanel(
                 Swatch(
                     colour = palette.highlight.getValue(key),
                     description = key,
-                    selected = false
+                    selected = false,
+                    border = tokens.chipBorder
                 ) { onCommand(FormatCommand.Apply(InlineType.HIGHLIGHT, key)) }
             }
         }
@@ -264,12 +266,19 @@ private fun Chip(tokens: StyleTokens, label: String, active: Boolean, onClick: (
 }
 
 @Composable
-private fun Swatch(colour: Color, description: String, selected: Boolean, onClick: () -> Unit) {
+private fun Swatch(
+    colour: Color,
+    description: String,
+    selected: Boolean,
+    border: Color,
+    onClick: () -> Unit
+) {
     Box(
         Modifier
             .size(26.dp)
             .background(colour, CircleShape)
-            .border(if (selected) 2.dp else 1.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+            // The edge has to be visible on a light surface as well as a dark one.
+            .border(if (selected) 2.dp else 1.dp, border, CircleShape)
             .clickable { onClick() }
     )
 }

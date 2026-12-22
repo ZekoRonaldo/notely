@@ -132,6 +132,13 @@ class NotesRepository @Inject constructor(
     suspend fun byRemoteFileId(fileId: String): Note? = dao.getByRemoteFileId(fileId)?.toDomain(json)
 
     /** Records that a note now exists in Drive, so it is no longer dirty. */
+    /**
+     * Marks every note that thought it was synced but whose file is not in [remoteIds] as dirty, so
+     * this run pushes it again. Returns how many were put back in the queue.
+     */
+    suspend fun reconcileWithRemote(remoteIds: Set<String>): Int =
+        if (remoteIds.isEmpty()) dao.markAllSyncedDirty() else dao.markDirtyWhereRemoteMissing(remoteIds.toList())
+
     suspend fun markSynced(id: String, remoteFileId: String, remoteVersion: String) {
         val existing = dao.getById(id) ?: return
         val updated = existing.toDomain(json).copy(

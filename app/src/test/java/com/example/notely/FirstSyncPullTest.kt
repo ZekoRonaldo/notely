@@ -119,13 +119,9 @@ class FirstSyncPullTest {
     }
 
     @Test
-    fun afterTheFirstSyncAStoredTokenUsesTheChangeFeedForNewFiles() = runBlocking {
+    fun aFileThatAppearsLaterIsPulledOnTheNextRun() = runBlocking {
         val store = DriveStore(drive, json)
         engine(store).sync()
-        val token = state.current.pageToken
-        assertTrue("the first sync stores a page token", !token.isNullOrBlank())
-
-        // A file that appears after that token was issued: only the feed can report it.
         store.create(RemoteNote(id = "n3", title = "Later note", body = "written after the token"))
 
         val outcome = engine(store).sync()
