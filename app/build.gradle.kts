@@ -36,8 +36,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // CI passes the run number so the version inside the APK matches the release tag.
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 23
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.23"
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 24
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "0.24"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "WEB_CLIENT_ID", "\"$webClientId\"")
         buildConfigField("String", "DRIVE_APP_DATA_SCOPE", "\"https://www.googleapis.com/auth/drive.appdata\"")

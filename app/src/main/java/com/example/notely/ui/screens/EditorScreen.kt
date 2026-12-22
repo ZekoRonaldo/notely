@@ -370,6 +370,41 @@ fun EditorScreen(
                 onValueChange = { newValue ->
                     val old = bodyValue.text
                     val new = newValue.text
+                    // Markdown shortcuts: heading, list, quote and code markers, a divider, and the
+                    // paired inline markers. Applied as one edit, so a single Undo puts the typed
+                    // characters back exactly as they were.
+                    val shortcut = com.example.notely.domain.MarkdownShortcuts.onTyped(
+                        old, new, newValue.selection.end
+                    )
+                    if (shortcut != null) {
+                        val sEdit = editBetween(old, shortcut.text)
+                        var sRich = rich.shifted(sEdit.first, sEdit.second, sEdit.third)
+                        shortcut.blockRange?.let { range ->
+                            shortcut.block?.let { type ->
+                                sRich = RichText(
+                                    sRich.inline,
+                                    sRich.blocks + com.example.notely.domain.BlockSpan(range.first, range.last + 1, type)
+                                )
+                            }
+                        }
+                        shortcut.inlineRange?.let { range ->
+                            shortcut.inline?.let { type ->
+                                sRich = RichText(
+                                    sRich.inline + com.example.notely.domain.InlineSpan(range.first, range.last + 1, type),
+                                    sRich.blocks
+                                )
+                            }
+                        }
+                        bodyValue = androidx.compose.ui.text.input.TextFieldValue(
+                            shortcut.text,
+                            androidx.compose.ui.text.TextRange(shortcut.cursor)
+                        )
+                        viewModel.setBodyWithFormatting(
+                            shortcut.text,
+                            RichSpansJson.encode(sRich, shortcut.text.length)
+                        )
+                        return@TextField
+                    }
                     val edit = editBetween(old, new)
                     var shifted = rich.shifted(edit.first, edit.second, edit.third)
                     if (typingFormats.isNotEmpty() && edit.third > 0) {
