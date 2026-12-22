@@ -85,11 +85,20 @@ class SyncManager @Inject constructor(
         }
         _state.update { it.copy(running = true, message = null) }
         val outcome = engine.sync()
+        if (outcome is SyncOutcome.Failed && outcome.failure == SyncFailure.NeedsSignIn) {
+            // Pause the background job until he signs in, instead of asking Google every 15 minutes.
+            // Signing in calls ensurePeriodic again.
+            scheduler.cancelAll()
+        }
         val stored = stateStore.read()
         _state.update {
             it.copy(
                 running = false,
-                signedIn = auth.validToken() != null,
+                // A run that came back needing a sign-in means the token is dead, whatever the
+                // keystore still holds. The screen must not call that signed in.
+                signedIn = auth.validToken() != null && !(
+                    outcome is SyncOutcome.Failed && outcome.failure == SyncFailure.NeedsSignIn
+                    ),
                 email = auth.signedInEmail() ?: stored.accountEmail,
                 lastSyncAt = stored.lastSyncAt,
                 lastOutcome = stored.lastOutcome,

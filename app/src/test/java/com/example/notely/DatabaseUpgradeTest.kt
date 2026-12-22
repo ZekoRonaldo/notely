@@ -1,6 +1,7 @@
 package com.example.notely
 
 import android.content.Context
+import androidx.room.Database
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -26,6 +27,10 @@ class DatabaseUpgradeTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "upgrade-test.db"
+
+    /** Read from the annotation, so this test never has to be edited when the schema moves. */
+    private val currentVersion: Int =
+        NotelyDatabase::class.java.getAnnotation(Database::class.java)?.version ?: 0
 
     /** Schema 1: the table as the first release wrote it, before style, cardStyle and styleMeta. */
     private fun schemaOneDatabase(): SupportSQLiteDatabase {
@@ -81,7 +86,7 @@ class DatabaseUpgradeTest {
             .build()
 
         val support = db.openHelper.writableDatabase
-        assertEquals("the upgrade must land on the current schema", 6, support.version)
+        assertEquals("the upgrade must land on the current schema", currentVersion, support.version)
         support.query(
             "SELECT id, title, body, labels, pinned, color, syncState, remoteFileId FROM notes ORDER BY id"
         ).use { c ->
@@ -112,7 +117,7 @@ class DatabaseUpgradeTest {
             .allowMainThreadQueries()
             .build()
         val support = db.openHelper.writableDatabase
-        assertEquals(6, support.version)
+        assertEquals(currentVersion, support.version)
         support.query("SELECT count(*) FROM notes").use { c ->
             assertEquals(true, c.moveToFirst())
             assertEquals("the second open must not lose the notes", 2, c.getInt(0))

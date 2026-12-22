@@ -241,38 +241,49 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                !sync.signedIn -> {
-                    Text(
-                        text = if (sync.email != null) {
-                            "Signed in as $sync.email before. Google asks for a fresh sign-in every seven days" +
-                                " while this app is in testing, so this is the normal re-sign-in, not a failure."
-                        } else {
-                            "Signed out. Sign in to keep your notes in your own Google Drive, inside the app's private folder."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(onClick = onSignIn) {
-                        Text(if (sync.email != null) "Sign in again" else "Sign in with Google")
-                    }
-                }
-
                 else -> {
-                    Text(
-                        text = "Signed in as " + (sync.email ?: "a Google account"),
-                        style = MaterialTheme.typography.bodyMedium
+                    // One place decides what this section shows, so a state can never be reachable
+                    // without the control that leaves it.
+                    val section = syncSectionState(
+                        configured = sync.configured,
+                        signedIn = sync.signedIn,
+                        needsSignIn = sync.needsSignIn,
+                        email = sync.email,
+                        lastSyncAt = sync.lastSyncAt,
+                        running = sync.running,
+                        notConfiguredMessage = SyncManager.NOT_CONFIGURED_MESSAGE,
+                        needsSignInMessage = "Google needs you to sign in again before it will sync. " +
+                            "Nothing is lost; your notes stay on this phone until it does."
                     )
+                    section.accountLabel?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
                     Text(
-                        text = if (sync.lastSyncAt > 0L) "Last sync " + formatSyncTime(sync.lastSyncAt) else "Not synced yet",
+                        text = section.message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onSyncNow, enabled = !sync.running) {
-                            Text(if (sync.running) "Syncing…" else "Sync now")
+                        when (section.primary) {
+                            SyncSectionState.Primary.SIGN_IN -> Button(onClick = onSignIn) {
+                                Text("Sign in with Google")
+                            }
+
+                            SyncSectionState.Primary.SYNC_NOW -> Button(
+                                onClick = onSyncNow,
+                                enabled = !sync.running
+                            ) {
+                                Text(if (sync.running) "Syncing…" else "Sync now")
+                            }
+
+                            SyncSectionState.Primary.NONE -> Unit
                         }
-                        OutlinedButton(onClick = onSignOut) { Text("Sign out") }
-                        OutlinedButton(onClick = { viewModel.checkForRepair() }) { Text("Repair") }
+                        if (section.showSignOut) {
+                            OutlinedButton(onClick = onSignOut) { Text("Sign out") }
+                        }
+                        if (section.primary != SyncSectionState.Primary.NONE) {
+                            OutlinedButton(onClick = { viewModel.checkForRepair() }) { Text("Repair") }
+                        }
                     }
                 }
             }
@@ -412,5 +423,5 @@ fun SettingsScreen(
     }
 }
 
-private fun formatSyncTime(millis: Long): String =
+internal fun formatSyncTime(millis: Long): String =
     java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(millis))
