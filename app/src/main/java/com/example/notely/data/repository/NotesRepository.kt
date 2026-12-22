@@ -149,6 +149,9 @@ class NotesRepository @Inject constructor(
 
     suspend fun setStyleMeta(id: String, json: String?) = mutate(id) { it.copy(styleMeta = json) }
 
+    /** Stores the note formatting layer, or clears it when the value is null. */
+    suspend fun setRichSpans(id: String, json: String?) = mutate(id) { it.copy(richSpans = json) }
+
     private suspend fun mutate(id: String, block: (Note) -> Note) {
         val existing = dao.getById(id) ?: return
         val updated = block(existing.toDomain(json)).copy(updatedAt = System.currentTimeMillis())

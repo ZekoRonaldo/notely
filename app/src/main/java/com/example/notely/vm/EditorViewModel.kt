@@ -35,6 +35,8 @@ data class EditorUiState(
     val cardStyle: String? = null,
     /** The stored extra fields a few styles print, as JSON. */
     val styleMeta: String? = null,
+    /** The note's formatting as stored JSON, or null when it is plain text. */
+    val richSpans: String? = null,
     /** When the note was last saved, so a style that prints a date prints the right one. */
     val updatedAt: Long = 0L,
     val pinned: Boolean = false,
@@ -72,8 +74,8 @@ class EditorViewModel @Inject constructor(
     val state: StateFlow<EditorUiState> = _state
 
     private var autosaveJob: Job? = null
-    private val undoStack = ArrayDeque<Pair<String, String>>()
-    private val redoStack = ArrayDeque<Pair<String, String>>()
+    private val undoStack = ArrayDeque<Triple<String, String, String?>>()
+    private val redoStack = ArrayDeque<Triple<String, String, String?>>()
 
     init {
         viewModelScope.launch {
@@ -94,6 +96,7 @@ class EditorViewModel @Inject constructor(
                     ).withCounts()
                     persistedStyle = note.cardStyle
                     persistedMeta = note.styleMeta
+                    persistedRich = note.richSpans
                 }
             }
         }
@@ -103,10 +106,40 @@ class EditorViewModel @Inject constructor(
 
     fun setBody(value: String) = edit(_state.value.title, value)
 
+    /**
+     * A body edit together with the formatting that now belongs to it. Text and spans are saved as
+     * one change and undone as one change, which is what the spec asks of undo.
+     */
+    fun setBodyWithFormatting(value: String, richJson: String?) {
+        val current = _state.value
+        if (current.body == value && current.richSpans == richJson) return
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _state.value = current.copy(
+            body = value,
+            richSpans = richJson,
+            canUndo = true,
+            canRedo = false
+        ).withCounts()
+        scheduleAutosave()
+    }
+
+    /** Formatting only, for a command that changes no characters. */
+    fun setRichSpansOnly(richJson: String?) {
+        val current = _state.value
+        if (current.richSpans == richJson) return
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
+        if (undoStack.size > 100) undoStack.removeFirst()
+        redoStack.clear()
+        _state.value = current.copy(richSpans = richJson, canUndo = true, canRedo = false)
+        scheduleAutosave()
+    }
+
     private fun edit(title: String, body: String) {
         val current = _state.value
         if (current.title == title && current.body == body) return
-        undoStack.addLast(current.title to current.body)
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
         if (undoStack.size > 100) undoStack.removeFirst()
         redoStack.clear()
         _state.value = current.copy(title = title, body = body, canUndo = true, canRedo = false).withCounts()
@@ -116,10 +149,11 @@ class EditorViewModel @Inject constructor(
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
         val current = _state.value
-        redoStack.addLast(current.title to current.body)
+        redoStack.addLast(Triple(current.title, current.body, current.richSpans))
         _state.value = current.copy(
             title = previous.first,
             body = previous.second,
+            richSpans = previous.third,
             canUndo = undoStack.isNotEmpty(),
             canRedo = true
         ).withCounts()
@@ -129,10 +163,11 @@ class EditorViewModel @Inject constructor(
     fun redo() {
         val next = redoStack.removeLastOrNull() ?: return
         val current = _state.value
-        undoStack.addLast(current.title to current.body)
+        undoStack.addLast(Triple(current.title, current.body, current.richSpans))
         _state.value = current.copy(
             title = next.first,
             body = next.second,
+            richSpans = next.third,
             canUndo = true,
             canRedo = redoStack.isNotEmpty()
         ).withCounts()
@@ -364,6 +399,7 @@ class EditorViewModel @Inject constructor(
     /** What the note's style fields were when it was loaded, so a save only writes a change. */
     private var persistedStyle: String? = null
     private var persistedMeta: String? = null
+    private var persistedRich: String? = null
 
     private suspend fun persist() {
         val s = _state.value
@@ -384,6 +420,10 @@ class EditorViewModel @Inject constructor(
         if (s.styleMeta != persistedMeta) {
             repository.setStyleMeta(noteId, s.styleMeta)
             persistedMeta = s.styleMeta
+        }
+        if (s.richSpans != persistedRich) {
+            repository.setRichSpans(noteId, s.richSpans)
+            persistedRich = s.richSpans
         }
         // Post-edit sync. The request is unique work, so a burst of typing leaves one job behind.
         syncScheduler.requestImmediate()

@@ -199,4 +199,49 @@ class StyleMigrationTest {
         }
         db.close()
     }
+
+    @Test
+    fun formattingArrivesAsANullableColumnAndNothingIsLost() {
+        val callback = object : SupportSQLiteOpenHelper.Callback(6) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS notes (" +
+                        "id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, " +
+                        "checklistJson TEXT NOT NULL, color INTEGER NOT NULL, " +
+                        "style INTEGER NOT NULL DEFAULT 0, cardStyle TEXT DEFAULT NULL, " +
+                        "styleMeta TEXT DEFAULT NULL, " +
+                        "labels TEXT NOT NULL, pinned INTEGER NOT NULL, archived INTEGER NOT NULL, " +
+                        "trashed INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "deletedAt INTEGER, syncState TEXT NOT NULL, remoteFileId TEXT, remoteVersion TEXT)"
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name("style-migration-test-6.db")
+            .callback(callback)
+            .build()
+        val db = FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+        db.execSQL(
+            "INSERT INTO notes (id, title, body, checklistJson, color, style, cardStyle, styleMeta, labels, " +
+                "pinned, archived, trashed, createdAt, updatedAt, deletedAt, syncState, remoteFileId, remoteVersion) " +
+                "VALUES ('p1', 'Plain', 'Exactly as written', '', 0, 0, 'ticket', NULL, 'Home', 1, 0, 0, " +
+                "1000, 2000, NULL, 'SYNCED', 'f1', '1')"
+        )
+
+        NotelyDatabase.MIGRATION_6_7.migrate(db)
+
+        db.query("SELECT id, body, cardStyle, richSpans, labels, pinned FROM notes").use { c ->
+            assertEquals(1, c.count)
+            assertTrue(c.moveToFirst())
+            assertEquals("p1", c.getString(0))
+            assertEquals("Exactly as written", c.getString(1))
+            assertEquals("ticket", c.getString(2))
+            assertNull("an existing note is plain, so it has no formatting", c.getString(3))
+            assertEquals("Home", c.getString(4))
+            assertEquals(1, c.getInt(5))
+        }
+        db.close()
+    }
 }
