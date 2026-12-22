@@ -43,16 +43,18 @@ class SyncEngine @Inject constructor(
             val stored = state.read()
             val files = remote.listAll()
             listed = files.size
-            for (file in files) {
-                if (file.unreadable) {
-                    skipped++
-                    continue
-                }
-                val note = file.note ?: continue
-                val counts = applyRemote(note, file)
+            // A note is matched by the id inside the file, never by the file id. The same note can
+            // exist in the folder more than once: two devices pushing it, or a re-upload after a
+            // repair. The newest copy wins and the others are left for the repair action.
+            for ((_, copies) in files.filter { !it.unreadable && it.note != null }.groupBy { it.note!!.id }) {
+                val newest = copies.maxByOrNull { it.modifiedAt } ?: continue
+                val counts = applyRemote(newest.note!!, newest)
                 pulled += counts.pulled
                 deleted += counts.deleted
                 conflicts += counts.conflicts
+            }
+            for (file in files) {
+                if (file.unreadable) skipped++
             }
 
             // Removals since the last run, from the feed. A stale token is not worth failing over:
@@ -127,8 +129,20 @@ class SyncEngine @Inject constructor(
     }
 
     /** Files in the app folder that cannot be read as notes, so the UI can offer to remove them. */
-    suspend fun unreadableFiles(): List<RemoteFile> =
-        remote.listAll().filter { it.unreadable }
+    suspend fun unreadableFiles(): List<RemoteFile> {
+        val files = remote.listAll()
+        val unreadable = files.filter { it.unreadable }
+        // Older copies of the same note: the note itself is fine, this file is just redundant.
+        val redundant = files
+            .filter { !it.unreadable && it.note != null }
+            .groupBy { it.note!!.id }
+            .values
+            .flatMap { copies ->
+                val newest = copies.maxByOrNull { it.modifiedAt }
+                copies.filter { it.fileId != newest?.fileId }
+            }
+        return unreadable + redundant
+    }
 
     /** Removes one file from the app folder. Used only by the repair action. */
     suspend fun deleteFile(fileId: String) = remote.delete(fileId)

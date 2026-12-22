@@ -339,14 +339,14 @@ fun SettingsScreen(
                             when {
                                 repair.checking -> Text("Checking the app folder…")
                                 repair.message != null -> Text(repair.message!!)
-                                repair.ids.isEmpty() -> Text("Nothing to repair: every file in the app folder can be read.")
+                                repair.ids.isEmpty() -> Text("Nothing to repair: every file in the app folder is readable and there are no older copies.")
                                 else -> {
                                     Text(
                                         text = "Found " + repair.ids.size + " file" +
                                             (if (repair.ids.size == 1) "" else "s") +
-                                            " in the app folder that cannot be read as a note. " +
-                                            "Removing them lets the rest of your notes sync again. " +
-                                            "Anything they held cannot be recovered, but your notes on this phone are untouched."
+                                            " in the app folder that cannot be read as a note, or that is an older copy of a note. " +
+                                            "Removing them tidies the folder. Your notes on this phone are not touched, " +
+                                            "and a file that could not be read holds nothing that can be recovered."
                                     )
                                     Text(
                                         text = repair.ids.joinToString("\n") { it.label },

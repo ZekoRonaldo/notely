@@ -152,7 +152,8 @@ class SyncManager @Inject constructor(
 
     private fun describeFile(file: RemoteFile): String {
         val name = file.name ?: file.fileId
-        return name + " · " + file.sizeBytes + " bytes"
+        val kind = if (file.unreadable) "" else " · older copy of a note"
+        return name + " · " + file.sizeBytes + " bytes" + kind
     }
 
     /**
@@ -162,7 +163,7 @@ class SyncManager @Inject constructor(
     suspend fun repair(): Pair<Int, String> {
         val (ids, error) = unreadableFiles()
         if (error != null) return 0 to error
-        if (ids.isEmpty()) return 0 to "Nothing to repair: every file in the app folder can be read."
+        if (ids.isEmpty()) return 0 to "Nothing to repair: every file in the app folder is readable and there are no older copies."
         var deleted = 0
         for (id in ids.map { it.fileId }) {
             try {
@@ -173,7 +174,7 @@ class SyncManager @Inject constructor(
             }
         }
         val noun = if (deleted == 1) "file" else "files"
-        return deleted to "Removed $deleted unreadable $noun from the app folder. Nothing else was touched."
+        return deleted to "Removed $deleted $noun from the app folder: the ones that could not be read and any older copies. Your notes were not touched."
     }
 
     fun describe(outcome: SyncOutcome): String = when (outcome) {
