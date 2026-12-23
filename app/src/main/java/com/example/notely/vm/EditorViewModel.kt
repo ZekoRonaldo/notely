@@ -115,10 +115,17 @@ class EditorViewModel @Inject constructor(
     fun countMatches(query: String): Int = com.example.notely.domain.FindReplace.count(_state.value.body, query)
 
     /** Replaces every match as one undoable edit, with the formatting moved along with the text. */
-    fun replaceAll(query: String, replacement: String): Int {
+    fun replaceAll(
+        query: String,
+        replacement: String,
+        caseSensitive: Boolean = false,
+        wholeWord: Boolean = false
+    ): Int {
         val current = _state.value
-        val found = com.example.notely.domain.FindReplace.matches(current.body, query)
-        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceAll(current.body, query, replacement)
+        val found = com.example.notely.domain.FindReplace.matches(current.body, query, caseSensitive, wholeWord)
+        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceAll(
+            current.body, query, replacement, caseSensitive, wholeWord
+        )
         if (replaced == 0) return 0
         val rich = com.example.notely.domain.RichSpansJson.decode(current.richSpans, current.body.length)
         val shifted = com.example.notely.domain.FindReplace.shiftForReplacements(rich, found, replacement.length)
@@ -127,11 +134,19 @@ class EditorViewModel @Inject constructor(
     }
 
     /** Replaces the first match at or after [fromIndex], as one undoable edit. */
-    fun replaceFirst(query: String, replacement: String, fromIndex: Int = 0): Int {
+    fun replaceFirst(
+        query: String,
+        replacement: String,
+        fromIndex: Int = 0,
+        caseSensitive: Boolean = false,
+        wholeWord: Boolean = false
+    ): Int {
         val current = _state.value
-        val found = com.example.notely.domain.FindReplace.matches(current.body, query)
+        val found = com.example.notely.domain.FindReplace.matches(current.body, query, caseSensitive, wholeWord)
             .firstOrNull { it.first >= fromIndex } ?: return 0
-        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceFirst(current.body, query, replacement, fromIndex)
+        val (nextBody, replaced) = com.example.notely.domain.FindReplace.replaceFirst(
+            current.body, query, replacement, fromIndex, caseSensitive, wholeWord
+        )
         if (replaced == 0) return 0
         val rich = com.example.notely.domain.RichSpansJson.decode(current.richSpans, current.body.length)
         val shifted = com.example.notely.domain.FindReplace.shiftForReplacements(rich, listOf(found), replacement.length)
@@ -291,9 +306,26 @@ class EditorViewModel @Inject constructor(
     private var aiJob: Job? = null
     private var lastAction: AiAction? = null
     private var lastLanguage: String? = null
+    private var lastInstruction: String? = null
 
     fun openAi() {
         _ai.value = if (secureKeyStore.hasGeminiKey()) AiUi.Actions else AiUi.NeedsKey(AiAction.ENHANCE)
+    }
+
+    /**
+     * A key pasted inside the AI sheet. It goes to the same encrypted store Settings writes to, and
+     * the action he was trying carries on: no key is ever shown back to him.
+     */
+    fun saveGeminiKey(key: String) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return
+        secureKeyStore.setGeminiKey(trimmed)
+        val pending = _ai.value
+        if (pending is AiUi.NeedsKey) {
+            chooseAction(pending.action)
+        } else {
+            _ai.value = AiUi.Actions
+        }
     }
 
     fun closeAi() {
@@ -318,7 +350,7 @@ class EditorViewModel @Inject constructor(
     fun acceptConsentAndRun() {
         val action = lastAction ?: return
         secureKeyStore.setAiConsent(true)
-        runAction(action, lastLanguage)
+        runAction(action, lastLanguage, lastInstruction)
     }
 
     fun declineConsent() {
@@ -327,7 +359,30 @@ class EditorViewModel @Inject constructor(
 
     fun retryAi() {
         val action = lastAction ?: return
-        runAction(action, lastLanguage)
+        runAction(action, lastLanguage, lastInstruction)
+    }
+
+    /**
+     * The other direction: a note written from an instruction, for an empty note or a new one. It
+     * needs a key and something to go on, and it says which of the two is missing.
+     */
+    fun writeFromInstruction(instruction: String) {
+        lastInstruction = instruction
+        lastAction = AiAction.WRITE
+        lastLanguage = null
+        if (!secureKeyStore.hasGeminiKey()) {
+            _ai.value = AiUi.NeedsKey(AiAction.WRITE)
+            return
+        }
+        if (instruction.isBlank()) {
+            _ai.value = AiUi.Failed(AiAction.WRITE, "Type what the note should say.")
+            return
+        }
+        if (!secureKeyStore.hasAiConsent()) {
+            _ai.value = AiUi.Consent(AiAction.WRITE, null)
+        } else {
+            runAction(AiAction.WRITE, null, instruction)
+        }
     }
 
     fun dismissAi() {
@@ -335,25 +390,27 @@ class EditorViewModel @Inject constructor(
         _ai.value = AiUi.Hidden
     }
 
-    private fun runAction(action: AiAction, language: String?) {
+    private fun runAction(action: AiAction, language: String?, instruction: String? = null) {
         val key = secureKeyStore.geminiKey()
         if (key == null) {
             _ai.value = AiUi.NeedsKey(action)
             return
         }
-        val source = selectionOrWholeText()
+        val source = if (action == AiAction.WRITE) instruction.orEmpty() else selectionOrWholeText()
         if (source.isBlank()) {
-            _ai.value = AiUi.Failed(action, "There is no text to work on yet.")
+            _ai.value = AiUi.Failed(
+                action,
+                if (action == AiAction.WRITE) "Type what the note should say." else "There is no text to work on yet."
+            )
             return
         }
         aiJob?.cancel()
         _ai.value = AiUi.Running(action, source, "")
         aiJob = viewModelScope.launch {
             try {
-                val model = settingsRepository.settings.first().geminiModel
                 geminiClient.stream(
                     apiKey = key,
-                    model = model,
+                    model = GeminiClient.MODEL,
                     action = action,
                     text = source,
                     language = language
@@ -403,12 +460,24 @@ class EditorViewModel @Inject constructor(
         val s = _state.value
         val range = selection
         val body = s.body
-        val newBody = if (range != null && range.first >= 0 && range.last < body.length && range.first <= range.last) {
-            body.replaceRange(range.first, range.last + 1, result)
+        val rich = com.example.notely.domain.RichSpansJson.decode(s.richSpans, body.length)
+        val replacesRange = range != null && range.first >= 0 && range.last < body.length && range.first <= range.last
+        val newBody = if (replacesRange) {
+            body.replaceRange(range!!.first, range.last + 1, result)
         } else {
             result
         }
-        _state.value = s.copy(body = newBody).withCounts()
+        // New words carry none of the old formatting: a rewritten selection keeps the formatting of
+        // the text around it, a rewritten note starts clean rather than with spans over other text.
+        val nextRich = if (replacesRange) {
+            rich.shifted(range!!.first, range.last - range.first + 1, result.length)
+        } else {
+            com.example.notely.domain.RichText()
+        }
+        _state.value = s.copy(
+            body = newBody,
+            richSpans = com.example.notely.domain.RichSpansJson.encode(nextRich, newBody.length)
+        ).withCounts()
         scheduleAutosave()
         _ai.value = AiUi.Hidden
     }
@@ -420,7 +489,12 @@ class EditorViewModel @Inject constructor(
         val body = s.body
         val at = if (range != null && range.last < body.length) range.last + 1 else body.length
         val newBody = body.substring(0, at) + "\n" + result + body.substring(at)
-        _state.value = s.copy(body = newBody).withCounts()
+        val rich = com.example.notely.domain.RichSpansJson.decode(s.richSpans, body.length)
+            .shifted(at, 0, result.length + 1)
+        _state.value = s.copy(
+            body = newBody,
+            richSpans = com.example.notely.domain.RichSpansJson.encode(rich, newBody.length)
+        ).withCounts()
         scheduleAutosave()
         _ai.value = AiUi.Hidden
     }

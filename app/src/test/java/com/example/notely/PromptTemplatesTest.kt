@@ -34,6 +34,6 @@ class PromptTemplatesTest {
     fun actionItemsAskForAChecklistShape() {
         val system = PromptTemplates.systemPrompt(AiAction.EXTRACT_ACTIONS)
         assertTrue(system.contains("- [ ]"))
-        assertEquals(12, AiAction.entries.size)
+        assertEquals(16, AiAction.entries.size)
     }
 }

@@ -55,7 +55,13 @@ import com.example.notely.ui.styles.formatCardWeekday
 fun EditorHeader(
     tokens: StyleTokens,
     data: NoteCardData,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * Whether the header prints the note's title. The editor screen has its own title field right
+     * below this header, so there it is off: otherwise a style that prints the title in its card
+     * header would show the same words twice on the screen.
+     */
+    showTitle: Boolean = true
 ) {
     when (tokens.id) {
         "frosted_glass" -> Row(
@@ -106,7 +112,7 @@ fun EditorHeader(
 
         "glass_voice" -> Column {
             Text(
-                text = "Voice note · ${data.title.ifBlank { "Untitled note" }}",
+                text = if (showTitle) "Voice note · ${data.title.ifBlank { "Untitled note" }}" else "Voice note",
                 color = Color(0xD9FFFFFF),
                 fontSize = 13.sp,
                 maxLines = 1,
@@ -217,15 +223,17 @@ fun EditorHeader(
                     letterSpacing = 1.sp,
                     fontWeight = FontWeight.Medium
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = data.title.ifBlank { "Untitled note" },
-                    color = tokens.text,
-                    fontSize = tokens.titleSize,
-                    fontWeight = tokens.titleWeight,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (showTitle) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = data.title.ifBlank { "Untitled note" },
+                        color = tokens.text,
+                        fontSize = tokens.titleSize,
+                        fontWeight = tokens.titleWeight,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
@@ -235,15 +243,19 @@ fun EditorHeader(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = data.title.ifBlank { "Untitled note" },
-                    color = tokens.text,
-                    fontSize = 24.sp,
-                    fontWeight = tokens.titleWeight,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                if (showTitle) {
+                    Text(
+                        text = data.title.ifBlank { "Untitled note" },
+                        color = tokens.text,
+                        fontSize = 24.sp,
+                        fontWeight = tokens.titleWeight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 Flame(tokens.accent2, Modifier.size(22.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("${streak(data.meta.days)} days", color = tokens.accent2, fontSize = 15.sp)

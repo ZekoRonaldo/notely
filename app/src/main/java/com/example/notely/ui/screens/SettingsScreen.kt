@@ -70,7 +70,6 @@ fun SettingsScreen(
     val repair by viewModel.repair.collectAsStateWithLifecycle()
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
-    var modelText by remember(settings.geminiModel) { mutableStateOf(settings.geminiModel) }
 
     var showCardStyles by remember { mutableStateOf(false) }
     if (showCardStyles) {
@@ -209,19 +208,10 @@ fun SettingsScreen(
                     OutlinedButton(onClick = { viewModel.clearGeminiKey() }) { Text("Remove key") }
                 }
             }
-            OutlinedTextField(
-                value = modelText,
-                onValueChange = { modelText = it },
-                label = { Text("Gemini model") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { viewModel.setModel(modelText) }) { Text("Save model") }
-                OutlinedButton(onClick = { modelText = "gemini-4-neon" }) { Text("Use default") }
-            }
+            // The model is fixed in the app rather than a field here: it is gemini-helium, checked
+            // against Google's model list on 23 Dec 2026, and nothing in the app needs to change it.
             Text(
-                text = "Default is gemini-4-neon, checked against Google's model list on 18 Dec 2026. If Google renames it, put the new id here; nothing else has to change.",
+                text = "The key stays on this phone, encrypted. The note you run an action on is sent to Google's Gemini API; nothing else is.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

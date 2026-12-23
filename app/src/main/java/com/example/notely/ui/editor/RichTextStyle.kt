@@ -54,7 +54,8 @@ object RichTextStyle {
         rich: RichText,
         tokens: StyleTokens,
         baseSize: TextUnit,
-        baseLineHeight: TextUnit
+        baseLineHeight: TextUnit,
+        searchMatches: List<IntRange> = emptyList()
     ): AnnotatedString {
         val clean = rich.normalised(body.length)
         val palette = paletteFor(tokens)
@@ -114,6 +115,19 @@ object RichTextStyle {
                 }
             )
             builder.addStyle(paragraph, block.start, block.end)
+        }
+
+        // Find and replace marks its matches on the page, in the style's own accent at 35%.
+        for (match in searchMatches) {
+            val start = match.first.coerceIn(0, body.length)
+            val end = (match.last + 1).coerceIn(0, body.length)
+            if (end > start) {
+                builder.addStyle(
+                    SpanStyle(background = tokens.acc.copy(alpha = 0.35f)),
+                    start,
+                    end
+                )
+            }
         }
 
         return builder.toAnnotatedString()

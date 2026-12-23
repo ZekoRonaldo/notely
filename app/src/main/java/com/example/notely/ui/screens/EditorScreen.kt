@@ -62,6 +62,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.example.notely.domain.FindReplace
+import com.example.notely.domain.Links
+import com.example.notely.domain.PasteSanitizer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -112,13 +130,19 @@ fun EditorScreen(
     val bodySize = skin.bodySize * settings.editorTextSize.multiplier
     val bodyLineHeight = skin.bodyLineHeight * settings.editorTextSize.multiplier
     var bodyValue by remember(state.id) { mutableStateOf(TextFieldValue(state.body)) }
+    var findQuery by remember { mutableStateOf("") }
+    var findCase by remember { mutableStateOf(false) }
+    var findWholeWord by remember { mutableStateOf(false) }
     val rich = remember(state.richSpans, state.body.length) {
         RichSpansJson.decode(state.richSpans, state.body.length)
     }
-    val richTransformation = remember(rich, tokens.id, bodySize, bodyLineHeight) {
+    val searchMatches = remember(state.body, findQuery, findCase, findWholeWord) {
+        FindReplace.matches(state.body, findQuery, findCase, findWholeWord)
+    }
+    val richTransformation = remember(rich, tokens.id, bodySize, bodyLineHeight, searchMatches) {
         VisualTransformation { text ->
             TransformedText(
-                RichTextStyle.annotated(text.text, rich, tokens, bodySize, bodyLineHeight),
+                RichTextStyle.annotated(text.text, rich, tokens, bodySize, bodyLineHeight, searchMatches),
                 OffsetMapping.Identity
             )
         }
@@ -126,9 +150,22 @@ fun EditorScreen(
     var panelOpen by remember { mutableStateOf(false) }
     var findOpen by remember { mutableStateOf(false) }
     var typingFormats by remember { mutableStateOf(setOf<InlineType>()) }
+    var linkDialog by remember { mutableStateOf<LinkRequest?>(null) }
+    var linkMenu by remember { mutableStateOf<com.example.notely.domain.InlineSpan?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var focusChecklist by remember { mutableStateOf(0) }
+    val checklistFocus = remember { FocusRequester() }
+    val checklistView = remember { BringIntoViewRequester() }
+    val bodyFocus = remember { FocusRequester() }
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val systemClipboard = remember(context) {
+        context.getSystemService(android.content.ClipboardManager::class.java)
+    }
     val selection = bodyValue.selection
     val selStart = minOf(selection.start, selection.end).coerceIn(0, state.body.length)
     val selEnd = maxOf(selection.start, selection.end).coerceIn(0, state.body.length)
+    val caretBlock = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }
     val formatState = FormatState(
         bold = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.BOLD),
         italic = FormattingActions.isApplied(rich, selStart, selEnd, InlineType.ITALIC),
@@ -137,11 +174,59 @@ fun EditorScreen(
         mixed = FormattingActions.isMixed(rich, selStart, selEnd, InlineType.BOLD),
         canUndo = state.canUndo,
         canRedo = state.canRedo,
-        block = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.type ?: BlockType.PARAGRAPH
+        block = caretBlock?.type ?: BlockType.PARAGRAPH,
+        align = caretBlock?.align,
+        direction = caretBlock?.direction,
+        lineSpacing = caretBlock?.lineSpacing,
+        wordCount = state.wordCount,
+        hasSelection = selEnd > selStart
     )
     fun commit(next: RichText, nextBody: String = state.body) {
         viewModel.setRichSpansOnly(RichSpansJson.encode(next, nextBody.length))
     }
+
+    /** Puts [inserted] in place of the selection, carrying [addRich] with it when there is any. */
+    fun replaceSelection(inserted: String, addRich: RichText? = null) {
+        val nextBody = state.body.substring(0, selStart) + inserted + state.body.substring(selEnd)
+        var shifted = rich.shifted(selStart, selEnd - selStart, inserted.length)
+        if (addRich != null) {
+            shifted = RichText(
+                shifted.inline + addRich.inline.map { it.copy(start = it.start + selStart, end = it.end + selStart) },
+                shifted.blocks + addRich.blocks.map { it.copy(start = it.start + selStart, end = it.end + selStart) }
+            )
+        }
+        bodyValue = TextFieldValue(nextBody, TextRange(selStart + inserted.length))
+        viewModel.setBodyWithFormatting(nextBody, RichSpansJson.encode(shifted, nextBody.length))
+    }
+
+    fun copySelection() {
+        val text = state.body.substring(selStart, selEnd)
+        if (text.isEmpty()) return
+        // Plain text always goes on the clipboard; the rich channel carries the formatting when the
+        // platform takes it, so a paste into another app keeps the bold and the links.
+        val html = com.example.notely.domain.RichTextHtml.toHtml(text, rich, selStart)
+        runCatching {
+            systemClipboard?.setPrimaryClip(
+                android.content.ClipData.newHtmlText("Note", text, html)
+            )
+        }.onFailure { clipboard.setText(AnnotatedString(text)) }
+    }
+
+    /** What the clipboard holds, sanitised: rich content keeps only the formats the spec allows. */
+    fun paste(keepFormatting: Boolean) {
+        val item = systemClipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        val html = if (keepFormatting) item?.htmlText else null
+        val plainText = item?.coerceToText(context)?.toString().orEmpty()
+        val pasted = if (keepFormatting && !html.isNullOrBlank()) {
+            PasteSanitizer.fromHtml(html)
+        } else {
+            PasteSanitizer.plain(plainText)
+        }
+        if (pasted.text.isEmpty()) return
+        if (pasted.tooLarge) message = "That paste was very long, so it went in as plain text."
+        replaceSelection(pasted.text, if (keepFormatting) pasted.rich else null)
+    }
+
     fun runCommand(command: FormatCommand) {
         when (command) {
             is FormatCommand.Toggle -> {
@@ -161,12 +246,36 @@ fun EditorScreen(
             is FormatCommand.Block -> commit(
                 FormattingActions.setBlock(rich, state.body, selStart, selEnd, command.type)
             )
+            is FormatCommand.Align -> commit(
+                FormattingActions.setParagraph(
+                    rich, state.body, selStart, selEnd,
+                    align = command.value,
+                    direction = caretBlock?.direction,
+                    lineSpacing = caretBlock?.lineSpacing
+                )
+            )
+            is FormatCommand.Direction -> commit(
+                FormattingActions.setParagraph(
+                    rich, state.body, selStart, selEnd,
+                    align = caretBlock?.align,
+                    direction = command.value,
+                    lineSpacing = caretBlock?.lineSpacing
+                )
+            )
+            is FormatCommand.LineSpacing -> commit(
+                FormattingActions.setParagraph(
+                    rich, state.body, selStart, selEnd,
+                    align = caretBlock?.align,
+                    direction = caretBlock?.direction,
+                    lineSpacing = command.value
+                )
+            )
             FormatCommand.Indent -> {
-                val level = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.level ?: 0
+                val level = caretBlock?.level ?: 0
                 commit(FormattingActions.setBlock(rich, state.body, selStart, selEnd, BlockType.BULLET, level + 1))
             }
             FormatCommand.Outdent -> {
-                val level = rich.blocks.firstOrNull { it.start <= selStart && selStart < it.end }?.level ?: 0
+                val level = caretBlock?.level ?: 0
                 commit(FormattingActions.setBlock(rich, state.body, selStart, selEnd, BlockType.BULLET, (level - 1).coerceAtLeast(0)))
             }
             FormatCommand.ClearFormatting -> commit(
@@ -186,9 +295,86 @@ fun EditorScreen(
                 viewModel.setBodyWithFormatting(nextBody, RichSpansJson.encode(withRule, nextBody.length))
             }
             FormatCommand.Find -> findOpen = true
-            FormatCommand.Link, FormatCommand.InsertDateTime -> Unit
+            FormatCommand.Link -> {
+                val existing = linkAt(rich, selStart)
+                if (existing != null) {
+                    // The caret is on a link, so the button offers to open, edit or remove it.
+                    linkMenu = existing
+                } else {
+                    linkDialog = LinkRequest(
+                        text = state.body.substring(selStart, selEnd),
+                        url = ""
+                    )
+                }
+            }
+            FormatCommand.InsertDateTime -> replaceSelection(dateTimeNow())
+            FormatCommand.Checklist -> focusChecklist++
+            FormatCommand.SelectAll -> {
+                bodyValue = bodyValue.copy(selection = TextRange(0, state.body.length))
+                bodyFocus.requestFocus()
+            }
+            FormatCommand.Copy -> copySelection()
+            FormatCommand.Cut -> {
+                copySelection()
+                replaceSelection("")
+            }
+            FormatCommand.Paste -> paste(keepFormatting = !settings.pastePlainText)
+            FormatCommand.PastePlain -> paste(keepFormatting = false)
+            FormatCommand.OpenSettings -> onOpenSettings()
         }
     }
+
+    /** The keyboard a hardware one offers: the spec's shortcuts, and nothing else taken away. */
+    fun handleShortcut(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        val ctrl = event.isCtrlPressed || event.isMetaPressed
+        if (!ctrl) {
+            return when (event.key) {
+                Key.Tab -> {
+                    runCommand(if (event.isShiftPressed) FormatCommand.Outdent else FormatCommand.Indent)
+                    true
+                }
+                else -> false
+            }
+        }
+        return when (event.key) {
+            Key.B -> { runCommand(FormatCommand.Toggle(InlineType.BOLD)); true }
+            Key.I -> { runCommand(FormatCommand.Toggle(InlineType.ITALIC)); true }
+            Key.U -> { runCommand(FormatCommand.Toggle(InlineType.UNDERLINE)); true }
+            Key.K -> { runCommand(FormatCommand.Link); true }
+            Key.X -> {
+                if (event.isShiftPressed) { runCommand(FormatCommand.Toggle(InlineType.STRIKE)); true } else false
+            }
+            Key.Z -> {
+                if (event.isShiftPressed) runCommand(FormatCommand.Redo) else runCommand(FormatCommand.Undo)
+                true
+            }
+            Key.Y -> { runCommand(FormatCommand.Redo); true }
+            Key.F -> { runCommand(FormatCommand.Find); true }
+            Key.A -> { runCommand(FormatCommand.SelectAll); true }
+            else -> false
+        }
+    }
+
+    /** Moves the selection to the next or previous match, so Find can be walked through a note. */
+    fun goToMatch(forward: Boolean) {
+        if (searchMatches.isEmpty()) return
+        val target = if (forward) {
+            searchMatches.firstOrNull { it.first >= selEnd } ?: searchMatches.first()
+        } else {
+            searchMatches.lastOrNull { it.last < selStart } ?: searchMatches.last()
+        }
+        bodyValue = bodyValue.copy(selection = TextRange(target.first, target.last + 1))
+        runCatching { bodyFocus.requestFocus() }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(focusChecklist) {
+        if (focusChecklist > 0) {
+            runCatching { checklistView.bringIntoView() }
+            runCatching { checklistFocus.requestFocus() }
+        }
+    }
+
     androidx.compose.runtime.LaunchedEffect(state.body) {
         if (state.body != bodyValue.text) {
             bodyValue = bodyValue.copy(text = state.body, selection = TextRange(state.body.length))
@@ -290,6 +476,8 @@ fun EditorScreen(
         // One shell for every style: backdrop, the card's header and its furniture, then the fields.
         com.example.notely.ui.editor.EditorShell(
             tokens = tokens,
+            // The screen has its own title field, so the header does not print the title again.
+            showTitle = false,
             data = com.example.notely.ui.styles.NoteCardData(
                 id = state.id,
                 title = state.title,
@@ -327,10 +515,86 @@ fun EditorScreen(
             if (findOpen) {
                 FindReplaceDialog(
                     body = state.body,
-                    onReplaceFirst = { query, replacement -> viewModel.replaceFirst(query, replacement) },
-                    onReplaceAll = { query, replacement -> viewModel.replaceAll(query, replacement) },
-                    onDismiss = { findOpen = false }
+                    query = findQuery,
+                    onQueryChange = { findQuery = it },
+                    caseSensitive = findCase,
+                    onCaseChange = { findCase = it },
+                    wholeWord = findWholeWord,
+                    onWholeWordChange = { findWholeWord = it },
+                    matchCount = searchMatches.size,
+                    onNext = { goToMatch(forward = true) },
+                    onPrevious = { goToMatch(forward = false) },
+                    onReplaceFirst = { replacement ->
+                        viewModel.replaceFirst(findQuery, replacement, selStart, findCase, findWholeWord)
+                    },
+                    onReplaceAll = { replacement ->
+                        viewModel.replaceAll(findQuery, replacement, findCase, findWholeWord)
+                    },
+                    onDismiss = {
+                        findOpen = false
+                        findQuery = ""
+                    }
                 )
+            }
+            linkDialog?.let { request ->
+                LinkDialog(
+                    initialText = request.text,
+                    initialUrl = request.url,
+                    onApply = { text, url ->
+                        linkDialog = null
+                        val safe = Links.normalise(url)
+                        if (safe == null) {
+                            message = "That address cannot be a link: only http, https, mailto and tel."
+                        } else {
+                            val shown = text.ifBlank { safe }
+                            val nextBody = state.body.substring(0, selStart) + shown + state.body.substring(selEnd)
+                            var shifted = rich.shifted(selStart, selEnd - selStart, shown.length)
+                            shifted = FormattingActions.applyInline(
+                                shifted, nextBody.length, selStart, selStart + shown.length, InlineType.LINK, safe
+                            )
+                            bodyValue = TextFieldValue(nextBody, TextRange(selStart + shown.length))
+                            viewModel.setBodyWithFormatting(nextBody, RichSpansJson.encode(shifted, nextBody.length))
+                        }
+                    },
+                    onDismiss = { linkDialog = null }
+                )
+            }
+            linkMenu?.let { span ->
+                LinkActionsDialog(
+                    url = span.value.orEmpty(),
+                    onOpen = {
+                        linkMenu = null
+                        openLink(context, span.value)
+                    },
+                    onEdit = {
+                        linkMenu = null
+                        linkDialog = LinkRequest(
+                            text = state.body.substring(span.start, span.end),
+                            url = span.value.orEmpty()
+                        )
+                    },
+                    onRemove = {
+                        linkMenu = null
+                        commit(FormattingActions.removeInline(rich, span.start, span.end, InlineType.LINK))
+                    },
+                    onDismiss = { linkMenu = null }
+                )
+            }
+            message?.let { text ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = readableInk(skin.metaInk, skin.background, minimum = 3.0),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { message = null }) { Text("Dismiss") }
+                }
             }
             if (panelOpen) {
                 FormattingSheet(
@@ -473,7 +737,9 @@ fun EditorScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(bodyFocus)
                     .heightIn(min = 160.dp)
+                    .onPreviewKeyEvent { event -> handleShortcut(event) }
             )
 
             // Checklist
@@ -482,7 +748,9 @@ fun EditorScreen(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = skin.bodyInk,
-                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
+                modifier = Modifier
+                    .bringIntoViewRequester(checklistView)
+                    .padding(top = 16.dp, bottom = 4.dp)
             )
             state.checklist.forEach { item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -525,7 +793,9 @@ fun EditorScreen(
                         newItem = ""
                     }),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(checklistFocus)
                 )
                 IconButton(onClick = {
                     viewModel.addChecklistItem(newItem)
@@ -640,6 +910,8 @@ fun EditorScreen(
                 state = ai,
                 clipboard = { text -> clipboard.setText(AnnotatedString(text)) },
                 onChoose = { action, language -> viewModel.chooseAction(action, language) },
+                onWrite = { instruction -> viewModel.writeFromInstruction(instruction) },
+                onSaveKey = { key -> viewModel.saveGeminiKey(key) },
                 onAcceptConsent = { viewModel.acceptConsentAndRun() },
                 onDeclineConsent = { viewModel.declineConsent() },
                 onReplace = { result -> viewModel.applyAiReplace(result) },
@@ -657,10 +929,12 @@ fun EditorScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AiSheetContent(
+internal fun AiSheetContent(
     state: AiUi,
     clipboard: (String) -> Unit,
     onChoose: (AiAction, String?) -> Unit,
+    onWrite: (String) -> Unit,
+    onSaveKey: (String) -> Unit,
     onAcceptConsent: () -> Unit,
     onDeclineConsent: () -> Unit,
     onReplace: (String) -> Unit,
@@ -670,6 +944,7 @@ private fun AiSheetContent(
     onOpenSettings: () -> Unit
 ) {
     var translating by remember { mutableStateOf(false) }
+    var instruction by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -688,7 +963,7 @@ private fun AiSheetContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AiAction.entries.forEach { action ->
+                    AiAction.entries.filter { it.needsNoteText }.forEach { action ->
                         FilterChip(
                             selected = false,
                             onClick = {
@@ -699,6 +974,26 @@ private fun AiSheetContent(
                         )
                     }
                 }
+                HorizontalDivider()
+                // The other direction: a note written from an instruction, which is what an empty
+                // note is for. It does not need any text in the note to work.
+                Text("Write a note", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Say what the note should contain. It comes back here first, and nothing is written into the note until you accept it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = instruction,
+                    onValueChange = { instruction = it },
+                    label = { Text("What should it say?") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = { onWrite(instruction) },
+                    enabled = instruction.isNotBlank()
+                ) { Text("Write") }
                 if (translating) {
                     HorizontalDivider()
                     Text("Translate into", style = MaterialTheme.typography.titleSmall)
@@ -717,11 +1012,36 @@ private fun AiSheetContent(
             is AiUi.NeedsKey -> {
                 Text("A Gemini key is needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "AI actions send the text you are working on to Google's Gemini API, and that needs your own API key. Add it in Settings and come back.",
+                    "AI actions send the text you are working on to Google's Gemini API, and that needs your own API key. Paste it here and the action you picked carries on; Settings keeps its own field for changing it later.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onOpenSettings) { Text("Open Settings") }
+                var key by remember { mutableStateOf("") }
+                androidx.compose.material3.OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    label = { Text("Gemini API key") },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "On the free tier Google may use the text you send to improve their products. A paid key stops that.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "The key is stored encrypted on this phone and is never shown again after it is saved.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                // FlowRow, not Row: three controls on one line squeezed "Not now" into a column of
+                // single letters on a narrow phone.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onSaveKey(key) },
+                        enabled = key.isNotBlank()
+                    ) { Text("Save key and continue") }
+                    TextButton(onClick = onOpenSettings) { Text("Open Settings") }
                     TextButton(onClick = onClose) { Text("Not now") }
                 }
             }
@@ -753,24 +1073,43 @@ private fun AiSheetContent(
             }
 
             is AiUi.Done -> {
-                Text(state.action.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Original", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = state.original,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 120.dp)
-                )
-                Text("Gemini", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = state.result,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 200.dp)
-                )
+                Text(state.action.shortLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                // Side by side: what he has on the left, what the model wrote on the right, so a
+                // change of tone is something he can see rather than something he has to remember.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Original",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = state.original.ifBlank { "This note is empty." },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .heightIn(max = 220.dp)
+                                .verticalScroll(rememberScrollState())
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Result",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = state.result,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .heightIn(max = 220.dp)
+                                .verticalScroll(rememberScrollState())
+                        )
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onReplace(state.result) }) { Text("Replace") }
                     Button(onClick = { onInsert(state.result) }) { Text("Insert below") }
@@ -796,19 +1135,30 @@ private fun AiSheetContent(
     }
 }
 
-/** Find and replace, opened from the bar's Find button. */
+/**
+ * Find and replace, opened from the bar's Find button. It matches as you type, counts what it found,
+ * walks through the matches with Next and Previous, and can insist on case or on whole words. The
+ * matches themselves are marked on the page in the style's accent.
+ */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun FindReplaceDialog(
     body: String,
-    onReplaceFirst: (String, String) -> Int,
-    onReplaceAll: (String, String) -> Int,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    caseSensitive: Boolean,
+    onCaseChange: (Boolean) -> Unit,
+    wholeWord: Boolean,
+    onWholeWordChange: (Boolean) -> Unit,
+    matchCount: Int,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onReplaceFirst: (String) -> Int,
+    onReplaceAll: (String) -> Int,
     onDismiss: () -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
-    val count = remember(query, body) { com.example.notely.domain.FindReplace.count(body, query) }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
@@ -819,46 +1169,180 @@ private fun FindReplaceDialog(
                 Text("Find and replace", style = MaterialTheme.typography.titleMedium)
                 androidx.compose.material3.OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it; message = null },
+                    onValueChange = { onQueryChange(it); message = null },
                     label = { Text("Find") },
                     singleLine = true
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(
+                        selected = caseSensitive,
+                        onClick = { onCaseChange(!caseSensitive) },
+                        label = { Text("Match case") }
+                    )
+                    androidx.compose.material3.FilterChip(
+                        selected = wholeWord,
+                        onClick = { onWholeWordChange(!wholeWord) },
+                        label = { Text("Whole words") }
+                    )
+                }
                 androidx.compose.material3.OutlinedTextField(
                     value = replacement,
-                    onValueChange = { replacement = it },
+                    onValueChange = { replacement = it; message = null },
                     label = { Text("Replace with") },
                     singleLine = true
                 )
                 Text(
                     text = when {
                         query.isEmpty() -> "Type what to look for."
-                        count == 0 -> "No matches."
-                        count == 1 -> "1 match"
-                        else -> "$count matches"
+                        matchCount == 0 -> "No matches."
+                        matchCount == 1 -> "1 match"
+                        else -> "$matchCount matches"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onPrevious,
+                        enabled = matchCount > 0
+                    ) { Text("Previous") }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onNext,
+                        enabled = matchCount > 0
+                    ) { Text("Next") }
                     androidx.compose.material3.Button(
                         onClick = {
-                            val replaced = onReplaceFirst(query, replacement)
+                            val replaced = onReplaceFirst(replacement)
                             message = if (replaced == 0) "No matches." else "Replaced 1."
                         },
-                        enabled = count > 0
+                        enabled = matchCount > 0
                     ) { Text("Replace") }
                     androidx.compose.material3.Button(
                         onClick = {
-                            val replaced = onReplaceAll(query, replacement)
+                            val replaced = onReplaceAll(replacement)
                             message = if (replaced == 0) "No matches." else "Replaced $replaced."
                         },
-                        enabled = count > 0
+                        enabled = matchCount > 0
                     ) { Text("Replace all") }
-                    androidx.compose.material3.OutlinedButton(onClick = onDismiss) { Text("Done") }
+                }
+                TextButton(onClick = onDismiss) { Text("Done") }
+            }
+        }
+    }
+}
+
+/** What the link dialog was opened with: the words to link, and the address if there was one. */
+private data class LinkRequest(val text: String, val url: String)
+
+/**
+ * The link sheet. The words are prefilled from the selection, the address is checked before it is
+ * stored, and the note says plainly when an address cannot be a link instead of storing it anyway.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkDialog(
+    initialText: String,
+    initialUrl: String,
+    onApply: (String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember { mutableStateOf(initialText) }
+    var url by remember { mutableStateOf(initialUrl) }
+    val preview = remember(url) { Links.normalise(url) }
+
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Link", style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Text") },
+                    singleLine = true
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Address") },
+                    singleLine = true
+                )
+                Text(
+                    text = when {
+                        url.isBlank() -> "http, https, mailto or tel. A web address without one gets https://."
+                        preview == null -> "That is not an address this note can open."
+                        else -> "Links to $preview"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(
+                        onClick = { onApply(text, url) },
+                        enabled = preview != null
+                    ) { Text("Link") }
+                    androidx.compose.material3.OutlinedButton(onClick = onDismiss) { Text("Cancel") }
                 }
             }
         }
+    }
+}
+
+/** What tapping a link in the editor offers: open it, change its words or address, or remove it. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkActionsDialog(
+    url: String,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Link", style = MaterialTheme.typography.titleMedium)
+                Text(url, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = onOpen, enabled = Links.isOpenable(url)) {
+                        Text("Open")
+                    }
+                    androidx.compose.material3.OutlinedButton(onClick = onEdit) { Text("Edit") }
+                    androidx.compose.material3.OutlinedButton(onClick = onRemove) { Text("Remove") }
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+/** The link whose range holds [offset], for the toolbar and for a tap. */
+private fun linkAt(rich: RichText, offset: Int): com.example.notely.domain.InlineSpan? =
+    rich.inline.firstOrNull {
+        it.type == InlineType.LINK && offset >= it.start && offset < it.end
+    }
+
+/** The current date and time in the device's locale, as the spec's insert asks for. */
+private fun dateTimeNow(): String = java.text.DateFormat.getDateTimeInstance(
+    java.text.DateFormat.MEDIUM,
+    java.text.DateFormat.SHORT,
+    java.util.Locale.getDefault()
+).format(java.util.Date())
+
+/** Hands a link to whatever the device opens it with. A refused or missing app changes nothing. */
+private fun openLink(context: android.content.Context, url: String?) {
+    if (!Links.isOpenable(url)) return
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 

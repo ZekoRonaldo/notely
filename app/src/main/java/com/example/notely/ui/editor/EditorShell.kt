@@ -44,6 +44,7 @@ fun EditorShell(
     tokens: StyleTokens,
     data: NoteCardData,
     modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val screen = MaterialTheme.colorScheme.background
@@ -75,7 +76,7 @@ fun EditorShell(
                         .fillMaxHeight()
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    EditorHeader(tokens, data)
+                    EditorHeader(tokens, data, showTitle = showTitle)
                     androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
                     content()
                 }
@@ -91,7 +92,7 @@ fun EditorShell(
                     .fillMaxSize()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-                EditorHeader(tokens, data)
+                EditorHeader(tokens, data, showTitle = showTitle)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
                 content()
             }

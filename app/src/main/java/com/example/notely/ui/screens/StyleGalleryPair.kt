@@ -15,12 +15,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.notely.ui.editor.EditorPeek
+import com.example.notely.ui.styles.Ink
 import com.example.notely.ui.styles.NoteCardCallbacks
 import com.example.notely.ui.styles.NoteCardData
 import com.example.notely.ui.styles.StyleCatalog
 import com.example.notely.ui.styles.StyleMeta
 import com.example.notely.ui.styles.StyleTokens
 import com.example.notely.ui.styles.NoteCard
+
+/**
+ * A caption for a gallery picture. The gallery is looked at on a phone, so the label has to be
+ * readable on whatever page the theme puts behind it: it starts from the theme's own subdued ink
+ * and is pushed to a real contrast ratio against that page when the theme is too soft.
+ */
+@Composable
+fun GalleryCaption(text: String, emphasis: Boolean = false) {
+    val page = MaterialTheme.colorScheme.background
+    Text(
+        text = text,
+        style = if (emphasis) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelMedium,
+        color = Ink.readableInk(MaterialTheme.colorScheme.onSurfaceVariant, page, minimum = 7.0),
+        fontWeight = if (emphasis) FontWeight.SemiBold else FontWeight.Medium
+    )
+}
 
 /**
  * The debug gallery the spec asks for: one style at a time, the card the list draws and the top of
@@ -38,24 +55,11 @@ fun StyleGalleryPair(styleId: String, modifier: Modifier = Modifier) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = "${tokens.label}  ·  card",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        GalleryCaption("${tokens.label}  ·  card")
         NoteCard(data = data, callbacks = NoteCardCallbacks(onClick = {}, onLongClick = {}))
-        Text(
-            text = "${tokens.label}  ·  editor",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
-        )
+        GalleryCaption("${tokens.label}  ·  editor")
         EditorPeek(tokens = tokens, data = data)
-        Text(
-            text = "selected",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        GalleryCaption("selected")
         NoteCard(
             data = data.copy(selected = true),
             callbacks = NoteCardCallbacks(onClick = {}, onLongClick = {})

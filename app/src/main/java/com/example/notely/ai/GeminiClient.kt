@@ -36,8 +36,20 @@ internal data class Content(val role: String = "user", val parts: List<Part> = e
 @Serializable
 internal data class SystemInstruction(val parts: List<Part> = emptyList())
 
+/**
+ * How hard the model is allowed to think before answering. Rewrites and new notes want an answer in
+ * a second or two, so the app asks for LOW rather than taking the model's default of HIGH.
+ * The five levels are MINIMAL, LOW, MEDIUM, HIGH and XHIGH; the field names are Google's own.
+ */
 @Serializable
-internal data class GenerationConfig(val temperature: Double = 0.4, val topP: Double = 0.95)
+internal data class ThinkingConfig(val thinkingLevel: String = "LOW")
+
+@Serializable
+internal data class GenerationConfig(
+    val temperature: Double = 0.4,
+    val topP: Double = 0.95,
+    val thinkingConfig: ThinkingConfig = ThinkingConfig()
+)
 
 @Serializable
 internal data class GenerateRequest(
@@ -124,8 +136,14 @@ class GeminiClient @Inject constructor(
         }
     }.flowOn(Dispatchers.IO)
 
-    private companion object {
-        const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+    companion object {
+        /**
+         * The model the app asks for, fixed rather than a setting: Google's model page lists it as
+         * `gemini-helium`, available on the free tier, and it takes the thinking level above.
+         */
+        const val MODEL = "gemini-helium"
+
+        private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     }
 }

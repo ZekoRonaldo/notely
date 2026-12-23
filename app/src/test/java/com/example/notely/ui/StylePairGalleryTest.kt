@@ -3,6 +3,9 @@ package com.example.notely.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.example.notely.domain.AppSettings
 import com.example.notely.domain.ThemeMode
@@ -32,7 +35,16 @@ class StylePairGalleryTest {
         var current by mutableStateOf(StyleCatalog.all.first().id)
         compose.setContent {
             NotelyTheme(settings = AppSettings(themeMode = mode)) {
-                StyleGalleryPair(styleId = current)
+                Column {
+                    // Each picture names its style and its theme, so the set can be scanned
+                    // without reading filenames.
+                    Text(
+                        text = StyleCatalog.require(current).label + "  ·  " + mode.name.lowercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    StyleGalleryPair(styleId = current)
+                }
             }
         }
         compose.waitForIdle()

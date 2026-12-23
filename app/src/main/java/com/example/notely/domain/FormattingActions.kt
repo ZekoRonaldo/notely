@@ -189,4 +189,32 @@ object FormattingActions {
         }
         return RichText(rich.inline, updated + missing).normalised(body.length)
     }
+
+/**
+ * The paragraph's own settings, set outright rather than merged: alignment, direction and line
+ * spacing, each one either a value or null for the style's default. Used by the alignment and
+ * direction buttons, which cycle through the values, and by the panel's chips.
+ */
+    fun setParagraph(
+        rich: RichText,
+        body: String,
+        start: Int,
+        end: Int,
+        align: String? = null,
+        direction: String? = null,
+        lineSpacing: Float? = null
+    ): RichText {
+        val paragraphs = paragraphsCovered(body, start, end)
+        if (paragraphs.isEmpty()) return rich
+        val updated = rich.blocks.map { block ->
+            val touched = paragraphs.any { block.start < it.last + 1 && it.first < block.end }
+            if (!touched) block
+            else block.copy(align = align, direction = direction, lineSpacing = lineSpacing)
+        }
+        val missing = paragraphs
+            .filter { it.last + 1 > it.first }
+            .filter { paragraph -> updated.none { it.start < paragraph.last + 1 && paragraph.first < it.end } }
+            .map { BlockSpan(it.first, it.last + 1, BlockType.PARAGRAPH, align = align, direction = direction, lineSpacing = lineSpacing) }
+        return RichText(rich.inline, updated + missing).normalised(body.length)
+    }
 }

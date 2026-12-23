@@ -14,7 +14,7 @@ data class AppSettings(
     val layout: ListLayout = ListLayout.SINGLE,
     val styleMode: StyleMode = StyleMode.AUTOMATIC,
     val singleStyle: NoteStyleId = NoteStyleId.FROSTED_GLASS,
-    val geminiModel: String = "gemini-4-neon",
+    val geminiModel: String = "gemini-helium",
     // Settings > Editor. Every one of these changes what the editor does; none is decoration.
     val formattingBarMode: FormattingBarMode = FormattingBarMode.ALWAYS,
     val markdownShortcuts: Boolean = true,
