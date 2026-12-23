@@ -232,6 +232,71 @@ fun SettingsScreen(
             )
 
             HorizontalDivider()
+            Text("Editor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Show formatting bar", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.example.notely.domain.FormattingBarMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = settings.formattingBarMode == mode,
+                        onClick = { viewModel.setFormattingBarMode(mode) },
+                        label = { Text(mode.label) }
+                    )
+                }
+            }
+            Text("Default text size", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.example.notely.domain.EditorTextSize.entries.forEach { size ->
+                    FilterChip(
+                        selected = settings.editorTextSize == size,
+                        onClick = { viewModel.setEditorTextSize(size) },
+                        label = { Text(size.label) }
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Markdown shortcuts", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = settings.markdownShortcuts,
+                    onCheckedChange = { viewModel.setMarkdownShortcuts(it) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Auto-link URLs", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = settings.autoLinkUrls,
+                    onCheckedChange = { viewModel.setAutoLinkUrls(it) }
+                )
+            }
+            Text("Paste", style = MaterialTheme.typography.bodyMedium)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = !settings.pastePlainText,
+                    onClick = { viewModel.setPastePlainText(false) },
+                    label = { Text("Keep formatting") }
+                )
+                FilterChip(
+                    selected = settings.pastePlainText,
+                    onClick = { viewModel.setPastePlainText(true) },
+                    label = { Text("Plain text") }
+                )
+            }
 
             Text("Google Drive sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             when {
