@@ -2,10 +2,13 @@ package com.example.notely.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.notely.domain.AppSettings
+import com.example.notely.domain.EditorTextSize
+import com.example.notely.domain.FormattingBarMode
 import com.example.notely.domain.ListLayout
 import com.example.notely.domain.NoteSort
 import com.example.notely.domain.NoteStyleId
@@ -29,6 +32,11 @@ class SettingsRepository @Inject constructor(
         val styleMode = stringPreferencesKey("style_mode")
         val singleStyle = stringPreferencesKey("single_style")
         val model = stringPreferencesKey("gemini_model")
+        val formattingBarMode = stringPreferencesKey("editor_formatting_bar")
+        val markdownShortcuts = booleanPreferencesKey("editor_markdown_shortcuts")
+        val autoLinkUrls = booleanPreferencesKey("editor_auto_link")
+        val editorTextSize = stringPreferencesKey("editor_text_size")
+        val pastePlainText = booleanPreferencesKey("editor_paste_plain")
     }
 
     val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
@@ -42,7 +50,12 @@ class SettingsRepository @Inject constructor(
             layout = ListLayout.fromName(prefs[Keys.layout]),
             styleMode = StyleMode.fromName(prefs[Keys.styleMode]),
             singleStyle = NoteStyleId.fromName(prefs[Keys.singleStyle]) ?: NoteStyleId.FROSTED_GLASS,
-            geminiModel = prefs[Keys.model] ?: DEFAULT_GEMINI_MODEL
+            geminiModel = prefs[Keys.model] ?: DEFAULT_GEMINI_MODEL,
+            formattingBarMode = FormattingBarMode.fromName(prefs[Keys.formattingBarMode]),
+            markdownShortcuts = prefs[Keys.markdownShortcuts] ?: true,
+            autoLinkUrls = prefs[Keys.autoLinkUrls] ?: true,
+            editorTextSize = EditorTextSize.fromName(prefs[Keys.editorTextSize]),
+            pastePlainText = prefs[Keys.pastePlainText] ?: false
         )
     }
 
@@ -53,6 +66,21 @@ class SettingsRepository @Inject constructor(
     suspend fun setStyleMode(mode: StyleMode) = dataStore.edit { it[Keys.styleMode] = mode.name }
     suspend fun setSingleStyle(style: NoteStyleId) = dataStore.edit { it[Keys.singleStyle] = style.name }
     suspend fun setGeminiModel(model: String) = dataStore.edit { it[Keys.model] = model.trim() }
+
+    suspend fun setFormattingBarMode(mode: FormattingBarMode) =
+        dataStore.edit { it[Keys.formattingBarMode] = mode.name }
+
+    suspend fun setMarkdownShortcuts(enabled: Boolean) =
+        dataStore.edit { it[Keys.markdownShortcuts] = enabled }
+
+    suspend fun setAutoLinkUrls(enabled: Boolean) =
+        dataStore.edit { it[Keys.autoLinkUrls] = enabled }
+
+    suspend fun setEditorTextSize(size: EditorTextSize) =
+        dataStore.edit { it[Keys.editorTextSize] = size.name }
+
+    suspend fun setPastePlainText(enabled: Boolean) =
+        dataStore.edit { it[Keys.pastePlainText] = enabled }
 
     companion object {
         /** Verified against the Gemini API model list in Google's docs on 2026-12-18. */
