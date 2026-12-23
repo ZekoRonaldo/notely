@@ -107,14 +107,18 @@ fun EditorScreen(
     val clipboard = LocalClipboardManager.current
     val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
     val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    // The note style sets its own body size; the editor setting scales it from there.
+    val bodySize = skin.bodySize * settings.editorTextSize.multiplier
+    val bodyLineHeight = skin.bodyLineHeight * settings.editorTextSize.multiplier
     var bodyValue by remember(state.id) { mutableStateOf(TextFieldValue(state.body)) }
     val rich = remember(state.richSpans, state.body.length) {
         RichSpansJson.decode(state.richSpans, state.body.length)
     }
-    val richTransformation = remember(rich, tokens.id, skin.bodySize, skin.bodyLineHeight) {
+    val richTransformation = remember(rich, tokens.id, bodySize, bodyLineHeight) {
         VisualTransformation { text ->
             TransformedText(
-                RichTextStyle.annotated(text.text, rich, tokens, skin.bodySize, skin.bodyLineHeight),
+                RichTextStyle.annotated(text.text, rich, tokens, bodySize, bodyLineHeight),
                 OffsetMapping.Identity
             )
         }
@@ -309,7 +313,11 @@ fun EditorScreen(
             Column(Modifier.fillMaxSize()) {
             // The formatting bar is pinned here, under the app bar and outside the scrolling
             // content, so it stays put while the note scrolls.
-            FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
+            if (settings.formattingBarMode == com.example.notely.domain.FormattingBarMode.ALWAYS ||
+                selEnd > selStart
+            ) {
+                FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
+            }
             Column(
                 Modifier
                     .weight(1f)
@@ -373,9 +381,11 @@ fun EditorScreen(
                     // Markdown shortcuts: heading, list, quote and code markers, a divider, and the
                     // paired inline markers. Applied as one edit, so a single Undo puts the typed
                     // characters back exactly as they were.
-                    val shortcut = com.example.notely.domain.MarkdownShortcuts.onTyped(
-                        old, new, newValue.selection.end
-                    )
+                    val shortcut = if (settings.markdownShortcuts) {
+                        com.example.notely.domain.MarkdownShortcuts.onTyped(old, new, newValue.selection.end)
+                    } else {
+                        null
+                    }
                     if (shortcut != null) {
                         val sEdit = editBetween(old, shortcut.text)
                         var sRich = rich.shifted(sEdit.first, sEdit.second, sEdit.third)
@@ -407,13 +417,27 @@ fun EditorScreen(
                     }
                     val edit = editBetween(old, new)
                     var shifted = rich.shifted(edit.first, edit.second, edit.third)
-                    if (typingFormats.isNotEmpty() && edit.third > 0) {
+                    val isPaste = edit.third > 1
+                    if (typingFormats.isNotEmpty() && edit.third > 0 && !(isPaste && settings.pastePlainText)) {
                         typingFormats.forEach { type ->
                             shifted = RichText(
                                 shifted.inline + com.example.notely.domain.InlineSpan(
                                     edit.first,
                                     edit.first + edit.third,
                                     type
+                                ),
+                                shifted.blocks
+                            )
+                        }
+                    }
+                    if (settings.autoLinkUrls && edit.third == 1) {
+                        com.example.notely.domain.AutoLink.linkEndingAt(new, newValue.selection.end)?.let { found ->
+                            shifted = RichText(
+                                shifted.inline + com.example.notely.domain.InlineSpan(
+                                    found.first.first,
+                                    found.first.last + 1,
+                                    InlineType.LINK,
+                                    found.second
                                 ),
                                 shifted.blocks
                             )
@@ -428,14 +452,14 @@ fun EditorScreen(
                     Text(
                         "Start writing…",
                         fontFamily = skin.bodyFont,
-                        fontSize = skin.bodySize,
+                        fontSize = bodySize,
                         color = skin.hintInk
                     )
                 },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontFamily = skin.bodyFont,
-                    fontSize = skin.bodySize,
-                    lineHeight = skin.bodyLineHeight,
+                    fontSize = bodySize,
+                    lineHeight = bodyLineHeight,
                     color = skin.bodyInk
                 ),
                 colors = TextFieldDefaults.colors(
