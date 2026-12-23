@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -72,6 +73,14 @@ class EditorViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(EditorUiState(id = noteId))
     val state: StateFlow<EditorUiState> = _state
+
+    /** How the editor behaves, live: a switch in Settings takes effect without reopening the note. */
+    val settings: StateFlow<com.example.notely.domain.AppSettings> = settingsRepository.settings
+        .stateIn(
+            viewModelScope,
+            kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            com.example.notely.domain.AppSettings()
+        )
 
     private var autosaveJob: Job? = null
     private val undoStack = ArrayDeque<Triple<String, String, String?>>()

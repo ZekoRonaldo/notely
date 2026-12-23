@@ -117,6 +117,22 @@ class SettingsViewModel @Inject constructor(
     fun setSort(sort: NoteSort) = viewModelScope.launch { settingsRepository.setSort(sort) }
     fun setModel(model: String) = viewModelScope.launch { settingsRepository.setGeminiModel(model) }
 
+    // Settings > Editor. Each of these changes what the editor does the moment it is flipped.
+    fun setFormattingBarMode(mode: com.example.notely.domain.FormattingBarMode) =
+        viewModelScope.launch { settingsRepository.setFormattingBarMode(mode) }
+
+    fun setMarkdownShortcuts(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setMarkdownShortcuts(enabled) }
+
+    fun setAutoLinkUrls(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setAutoLinkUrls(enabled) }
+
+    fun setEditorTextSize(size: com.example.notely.domain.EditorTextSize) =
+        viewModelScope.launch { settingsRepository.setEditorTextSize(size) }
+
+    fun setPastePlainText(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setPastePlainText(enabled) }
+
     fun saveGeminiKey(key: String) {
         secureKeyStore.setGeminiKey(key)
         _hasGeminiKey.value = secureKeyStore.hasGeminiKey()
