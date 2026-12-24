@@ -4,8 +4,8 @@ import com.example.notely.domain.AppSettings
 import com.example.notely.domain.NoteStyleId
 import com.example.notely.ui.styles.StyleCatalog
 import com.example.notely.ui.styles.StyleCards
-import com.example.notely.ui.theme.ThemeLook
-import com.example.notely.ui.theme.colors
+import com.example.notely.ui.theme.ChromaticDark
+import com.example.notely.ui.theme.ChromaticLight
 import com.example.notely.ai.AiError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -59,12 +59,12 @@ class PlainStyleTest {
     }
 
     @Test
-    fun theThreeCandidateLooksAreDistinct() {
-        val backgrounds = listOf(ThemeLook.PAPER, ThemeLook.INK, ThemeLook.CLAY)
-            .map { it.colors().lightBackground }
-            .toSet()
-        assertEquals(3, backgrounds.size)
-        assertEquals(4, ThemeLook.entries.size)
-        assertEquals(ThemeLook.CLASSIC, ThemeLook.entries.first())
+    fun theTwoThemesAreDistinctAndBothDesigned() {
+        // The old candidate looks are gone; the app has one look in two themes, and the dark one is
+        // its own design rather than the light one inverted.
+        assertTrue(ChromaticLight.pageTop != ChromaticDark.pageTop)
+        assertTrue(ChromaticLight.ink != ChromaticDark.ink)
+        assertTrue(ChromaticLight.accent != ChromaticDark.accent)
+        assertTrue(ChromaticLight.glass != ChromaticDark.glass)
     }
 }
