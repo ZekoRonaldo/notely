@@ -3,6 +3,8 @@ package com.example.notely.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,7 +121,8 @@ fun ChromaticNotesListScreen(
                 },
                 layoutTwoColumns = settings.layout == ListLayout.TWO_COLUMN,
                 onToggleLayout = { viewModel.toggleLayout() },
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
+                onOpenMenu = onOpenMenu
             )
 
             ChromaticSearch(
@@ -136,7 +139,7 @@ fun ChromaticNotesListScreen(
                 item {
                     NavChip(
                         skin = skin,
-                        label = "Notes",
+                        label = "All notes",
                         icon = Icons.Filled.Edit,
                         count = notes.size,
                         selected = true,
@@ -315,7 +318,8 @@ private fun ChromaticHeader(
     onPickSort: (NoteSort) -> Unit,
     layoutTwoColumns: Boolean,
     onToggleLayout: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenMenu: () -> Unit
 ) {
     Row(
         Modifier
@@ -323,10 +327,13 @@ private fun ChromaticHeader(
             .padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // The app's mark: a violet-to-blue squircle with the note glyph.
+        // The app's mark is also the way into the drawer, which is how the app has always
+        // reached Archive, Trash, Labels and Settings beyond the chips.
         Box(
             Modifier
                 .size(44.dp)
+                .clickable(onClickLabel = "Open menu", onClick = onOpenMenu)
+                .semantics { contentDescription = "Open menu" }
                 .shadow(12.dp, RoundedCornerShape(15.dp), ambientColor = Chromatic.ElectricViolet.copy(alpha = 0.45f), spotColor = Chromatic.ElectricViolet.copy(alpha = 0.45f))
                 .clip(RoundedCornerShape(15.dp))
                 .background(skin.accentBrush()),
