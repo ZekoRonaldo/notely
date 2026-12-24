@@ -37,6 +37,8 @@ class SettingsRepository @Inject constructor(
         val autoLinkUrls = booleanPreferencesKey("editor_auto_link")
         val editorTextSize = stringPreferencesKey("editor_text_size")
         val pastePlainText = booleanPreferencesKey("editor_paste_plain")
+        val editorChecklist = booleanPreferencesKey("editor_show_checklist")
+        val editorLabels = booleanPreferencesKey("editor_show_labels")
     }
 
     val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
@@ -55,9 +57,15 @@ class SettingsRepository @Inject constructor(
             markdownShortcuts = prefs[Keys.markdownShortcuts] ?: true,
             autoLinkUrls = prefs[Keys.autoLinkUrls] ?: true,
             editorTextSize = EditorTextSize.fromName(prefs[Keys.editorTextSize]),
-            pastePlainText = prefs[Keys.pastePlainText] ?: false
+            pastePlainText = prefs[Keys.pastePlainText] ?: false,
+            editorChecklist = prefs[Keys.editorChecklist] ?: false,
+            editorLabels = prefs[Keys.editorLabels] ?: false
         )
     }
+
+    suspend fun setEditorChecklist(show: Boolean) = dataStore.edit { it[Keys.editorChecklist] = show }
+
+    suspend fun setEditorLabels(show: Boolean) = dataStore.edit { it[Keys.editorLabels] = show }
 
     suspend fun setThemeMode(mode: ThemeMode) = dataStore.edit { it[Keys.themeMode] = mode.name }
     suspend fun setTextScale(scale: Float) = dataStore.edit { it[Keys.textScale] = scale }

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -123,7 +125,11 @@ fun EditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ai by viewModel.ai.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
-    val tokens = com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
+    val tokens = if (state.cardStyle == "plain") {
+        com.example.notely.ui.styles.StyleCatalog.plainTinted(state.color)
+    } else {
+        com.example.notely.ui.styles.StyleCatalog.require(state.cardStyle)
+    }
     val skin = com.example.notely.ui.editor.editorSkinFor(tokens)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     // The note style sets its own body size; the editor setting scales it from there.
@@ -308,7 +314,11 @@ fun EditorScreen(
                 }
             }
             FormatCommand.InsertDateTime -> replaceSelection(dateTimeNow())
-            FormatCommand.Checklist -> focusChecklist++
+            FormatCommand.Checklist -> {
+                // The section may be hidden; asking for it from the bar turns it on and focuses it.
+                if (!settings.editorChecklist) viewModel.setShowChecklist(true)
+                focusChecklist++
+            }
             FormatCommand.SelectAll -> {
                 bodyValue = bodyValue.copy(selection = TextRange(0, state.body.length))
                 bodyFocus.requestFocus()
@@ -424,11 +434,21 @@ fun EditorScreen(
                         contentColor = skin.onTopBar,
                         disabledContentColor = skin.onTopBar.copy(alpha = 0.38f)
                     )
-                    TextButton(onClick = { viewModel.undo() }, enabled = state.canUndo, colors = barButton) {
-                        Text("Undo")
+                    // The note's checklist and labels are optional: they live here, off by default,
+                    // and the writing screen is the note until he asks for them.
+                    IconButton(onClick = { viewModel.setShowChecklist(!settings.editorChecklist) }) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = if (settings.editorChecklist) "Hide checklist" else "Show checklist",
+                            tint = if (settings.editorChecklist) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
+                        )
                     }
-                    TextButton(onClick = { viewModel.redo() }, enabled = state.canRedo, colors = barButton) {
-                        Text("Redo")
+                    IconButton(onClick = { viewModel.setShowLabels(!settings.editorLabels) }) {
+                        Icon(
+                            Icons.Filled.List,
+                            contentDescription = if (settings.editorLabels) "Hide labels" else "Show labels",
+                            tint = if (settings.editorLabels) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
+                        )
                     }
                     TextButton(onClick = { viewModel.openAi() }, colors = barButton) {
                         Text("AI")
@@ -636,6 +656,32 @@ fun EditorScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+            // The plain style's own five colours, and nothing else in the app reads them.
+            if (state.cardStyle == "plain") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.example.notely.ui.styles.StyleCatalog.plainTints.forEachIndexed { index, tint ->
+                        val chosen = index == state.color.coerceIn(0, 4)
+                        Box(
+                            Modifier
+                                .size(if (chosen) 30.dp else 26.dp)
+                                .background(tint.second, CircleShape)
+                                .border(
+                                    if (chosen) 2.dp else 1.dp,
+                                    if (chosen) skin.bodyInk else tokens.chipBorder,
+                                    CircleShape
+                                )
+                                .clickable { viewModel.setColor(index) }
+                                .semantics { contentDescription = "${tint.first} colour" }
+                        )
+                    }
+                }
+            }
             TextField(
                 value = bodyValue,
                 visualTransformation = richTransformation,
@@ -742,7 +788,8 @@ fun EditorScreen(
                     .onPreviewKeyEvent { event -> handleShortcut(event) }
             )
 
-            // Checklist
+            // Checklist, only when he has turned it on from the bar.
+            if (settings.editorChecklist) {
             Text(
                 text = "Checklist",
                 style = MaterialTheme.typography.titleSmall,
@@ -805,7 +852,10 @@ fun EditorScreen(
                 }
             }
 
-            // Labels
+            }
+
+            // Labels, the same way.
+            if (settings.editorLabels) {
             Text(
                 text = "Labels",
                 color = skin.bodyInk,
@@ -863,6 +913,7 @@ fun EditorScreen(
             }
 
             Box(Modifier.size(24.dp))
+            }
                 }
             }
 

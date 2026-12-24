@@ -21,6 +21,7 @@ import com.example.notely.ui.styles.cards.AuroraRingCard
 import com.example.notely.ui.styles.cards.BookReviewCard
 import com.example.notely.ui.styles.cards.EditorialMagazineCard
 import com.example.notely.ui.styles.cards.FrostedGlassCard
+import com.example.notely.ui.styles.cards.PlainCard
 import com.example.notely.ui.styles.cards.GlassDawnCard
 import com.example.notely.ui.styles.cards.GlassVoiceCard
 import com.example.notely.ui.styles.cards.HabitStreakCard
@@ -34,6 +35,7 @@ import com.example.notely.ui.styles.cards.TicketCard
  */
 object StyleCards {
     val all: List<StyleCard> = listOf(
+        PlainCard,
         FrostedGlassCard,
         GlassDawnCard,
         GlassVoiceCard,

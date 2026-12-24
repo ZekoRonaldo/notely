@@ -2,6 +2,9 @@ package com.example.notely.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -22,11 +25,19 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
  * light and near black in dark, and the accent is the one violet that appears on buttons, chips and
  * selection. The thirteen note styles keep their own fixed identity inside it.
  */
-private val LightAccent = Color(0xFF534AB7)
-private val DarkAccent = Color(0xFFAFA9EC)
 
+
+/**
+ * [look] chooses the whole-app look. It defaults to [ThemeLook.CLASSIC], which is what the app
+ * ships, so a candidate look is only ever seen where something asks for it by name: the look
+ * gallery that renders the choices. Nothing in the shipped screens passes it.
+ */
 @Composable
-fun NotelyTheme(settings: AppSettings, content: @Composable () -> Unit) {
+fun NotelyTheme(
+    settings: AppSettings,
+    look: ThemeLook = ThemeLook.CLASSIC,
+    content: @Composable () -> Unit
+) {
     val systemDark = isSystemInDarkTheme()
     val dark = when (settings.themeMode) {
         ThemeMode.LIGHT -> false
@@ -34,31 +45,46 @@ fun NotelyTheme(settings: AppSettings, content: @Composable () -> Unit) {
         ThemeMode.SYSTEM -> systemDark
     }
 
+    val palette = look.colors()
     val scheme = if (dark) {
         darkColorScheme(
-            primary = DarkAccent,
-            secondary = Color(0xFFCECBF6),
-            tertiary = Color(0xFF9FE1CB),
-            background = Color(0xFF0E0E11),
-            surface = Color(0xFF0E0E11),
-            surfaceVariant = Color(0xFF1B1B21),
-            onSurfaceVariant = Color(0xFFCAC4D0)
+            primary = palette.darkAccent,
+            secondary = palette.darkSecondary,
+            tertiary = palette.darkSecondary,
+            background = palette.darkBackground,
+            surface = palette.darkBackground,
+            surfaceVariant = palette.darkSurface,
+            onSurface = palette.darkInk,
+            onBackground = palette.darkInk,
+            onSurfaceVariant = palette.darkInk.copy(alpha = 0.72f)
         )
     } else {
         lightColorScheme(
-            primary = LightAccent,
-            secondary = Color(0xFF6B5FBF),
-            tertiary = Color(0xFF0F6E56),
-            background = Color(0xFFF4F3EF),
-            surface = Color(0xFFF4F3EF),
-            surfaceVariant = Color(0xFFFFFFFF)
+            primary = palette.lightAccent,
+            secondary = palette.lightSecondary,
+            tertiary = palette.lightSecondary,
+            background = palette.lightBackground,
+            surface = palette.lightBackground,
+            surfaceVariant = palette.lightSurface,
+            onSurface = palette.lightInk,
+            onBackground = palette.lightInk,
+            onSurfaceVariant = palette.lightInk.copy(alpha = 0.7f)
         )
     }
 
     CompositionLocalProvider(LocalIsDarkTheme provides dark) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = NotelyTypography,
+            typography = look.typography(),
+            // The look's corner radius reaches the chrome too: the search field, the sheets, the
+            // buttons and the floating action button all take it.
+            shapes = Shapes(
+                extraSmall = RoundedCornerShape((look.cornerDp() / 2).dp),
+                small = RoundedCornerShape(look.cornerDp().dp),
+                medium = RoundedCornerShape((look.cornerDp() + 4).dp),
+                large = RoundedCornerShape((look.cornerDp() + 8).dp),
+                extraLarge = RoundedCornerShape((look.cornerDp() + 12).dp)
+            ),
             content = content
         )
     }

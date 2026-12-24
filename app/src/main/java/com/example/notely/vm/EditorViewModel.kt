@@ -154,6 +154,17 @@ class EditorViewModel @Inject constructor(
         return replaced
     }
 
+    /** The plain style's own colour, chosen inside the note. Other styles ignore it. */
+    fun setColor(index: Int) {
+        _state.value = _state.value.copy(color = index)
+        scheduleAutosave()
+    }
+
+    /** The note editor's optional sections, turned on and off from the editor's own bar. */
+    fun setShowChecklist(show: Boolean) = viewModelScope.launch { settingsRepository.setEditorChecklist(show) }
+
+    fun setShowLabels(show: Boolean) = viewModelScope.launch { settingsRepository.setEditorLabels(show) }
+
     fun setTitle(value: String) = edit(value, _state.value.body)
 
     fun setBody(value: String) = edit(_state.value.title, value)

@@ -116,6 +116,8 @@ class NotesViewModel @Inject constructor(
                 body = draft.body,
                 checklist = draft.checklist
             )
+            // A new note starts plain: paper and ink, with the style changeable from the editor.
+            repository.setCardStyle(note.id, "plain")
             onCreated(note.id)
         }
 }

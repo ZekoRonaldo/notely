@@ -48,7 +48,8 @@ class StyleMappingTest {
     @Test
     fun theFallbackSpreadsOverAllEleven() {
         val seen = (1..400).map { StyleMapping.fallbackFor("note-$it") }.toSet()
-        assertEquals(NoteStyleId.entries.size, seen.size)
+        // Plain is the default for a new note, not a style the hash hands out.
+        assertEquals(NoteStyleId.entries.count { it != NoteStyleId.PLAIN }, seen.size)
     }
 
     @Test
@@ -80,6 +81,6 @@ class StyleMappingTest {
         NoteStyleId.entries.forEach { id ->
             assertEquals(id, StyleMapping.resolve(id.id, emptyList(), false, "a", StyleMode.AUTOMATIC, NoteStyleId.TICKET))
         }
-        assertTrue(NoteStyleId.ids.size == 11)
+        assertEquals(12, NoteStyleId.ids.size)
     }
 }
