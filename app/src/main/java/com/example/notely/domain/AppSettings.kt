@@ -20,5 +20,9 @@ data class AppSettings(
     val markdownShortcuts: Boolean = true,
     val autoLinkUrls: Boolean = true,
     val editorTextSize: EditorTextSize = EditorTextSize.NORMAL,
-    val pastePlainText: Boolean = false
+    val pastePlainText: Boolean = false,
+    // The note editor's two optional sections. Both are off by default: the writing screen is the
+    // note, and these are turned on from the editor's own bar when he wants them.
+    val editorChecklist: Boolean = false,
+    val editorLabels: Boolean = false
 )
