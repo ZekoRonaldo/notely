@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,18 +70,7 @@ fun SettingsScreen(
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    ChromaticScaffold(title = "Settings", subtitle = "Everything the app can change", onBack = onBack) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -90,11 +78,11 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            ChromaticGroup("Appearance") {
             Text("Mode", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ThemeMode.entries.forEach { mode ->
-                    FilterChip(
+                    ChromaticFilterChip(
                         selected = settings.themeMode == mode,
                         onClick = { viewModel.setThemeMode(mode) },
                         label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
@@ -110,7 +98,7 @@ fun SettingsScreen(
             Text("Layout", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ListLayout.entries.forEach { layout ->
-                    FilterChip(
+                    ChromaticFilterChip(
                         selected = settings.layout == layout,
                         onClick = { viewModel.setLayout(layout) },
                         label = { Text(layout.label) }
@@ -120,7 +108,7 @@ fun SettingsScreen(
             Text("Sort by", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NoteSort.entries.forEach { sort ->
-                    FilterChip(
+                    ChromaticFilterChip(
                         selected = settings.sort == sort,
                         onClick = { viewModel.setSort(sort) },
                         label = { Text(sort.label) }
@@ -128,9 +116,9 @@ fun SettingsScreen(
                 }
             }
 
-            HorizontalDivider()
+            }
 
-            Text("Note styles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            ChromaticGroup("Note styles") {
             Text(
                 text = "Automatic reads the note's first label as its category and picks one of the " +
                     "thirteen styles for it. One style for every note uses the style chosen below. A " +
@@ -155,7 +143,7 @@ fun SettingsScreen(
             if (settings.styleMode == StyleMode.SINGLE) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NoteStyleId.entries.forEach { style ->
-                        FilterChip(
+                        ChromaticFilterChip(
                             selected = settings.singleStyle == style,
                             onClick = { viewModel.setSingleStyle(style) },
                             label = { Text(style.label) }
@@ -163,7 +151,8 @@ fun SettingsScreen(
                     }
                 }
             }
-            Text("Gemini AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            ChromaticGroup("Gemini AI") {
             Text(
                 text = if (hasKey) "A key is saved on this phone." else "No key saved yet. The AI actions will tell you they need one until you add it here.",
                 style = MaterialTheme.typography.bodySmall,
@@ -199,15 +188,15 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            HorizontalDivider()
-            Text("Editor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            ChromaticGroup("Editor") {
             Text("Show formatting bar", style = MaterialTheme.typography.bodyMedium)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 com.example.notely.domain.FormattingBarMode.entries.forEach { mode ->
-                    FilterChip(
+                    ChromaticFilterChip(
                         selected = settings.formattingBarMode == mode,
                         onClick = { viewModel.setFormattingBarMode(mode) },
                         label = { Text(mode.label) }
@@ -220,7 +209,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 com.example.notely.domain.EditorTextSize.entries.forEach { size ->
-                    FilterChip(
+                    ChromaticFilterChip(
                         selected = settings.editorTextSize == size,
                         onClick = { viewModel.setEditorTextSize(size) },
                         label = { Text(size.label) }
@@ -254,19 +243,20 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                FilterChip(
+                ChromaticFilterChip(
                     selected = !settings.pastePlainText,
                     onClick = { viewModel.setPastePlainText(false) },
                     label = { Text("Keep formatting") }
                 )
-                FilterChip(
+                ChromaticFilterChip(
                     selected = settings.pastePlainText,
                     onClick = { viewModel.setPastePlainText(true) },
                     label = { Text("Plain text") }
                 )
             }
 
-            Text("Google Drive sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            ChromaticGroup("Google Drive sync") {
             when {
                 !sync.configured -> Text(
                     text = SyncManager.NOT_CONFIGURED_MESSAGE,
@@ -399,6 +389,8 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
+            ChromaticGroup("Diagnostics") {
             // The last crash, kept on disk by CrashRecorder, so a crash on his phone can be read
             // and copied out instead of vanishing with the process.
             val context = LocalContext.current
@@ -406,7 +398,6 @@ fun SettingsScreen(
             var showCrash by remember { mutableStateOf(false) }
             var copied by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { crashLog = CrashRecorder.last(context) }
-            HorizontalDivider()
             Text(
                 "Crash log",
                 style = MaterialTheme.typography.labelLarge,
@@ -449,7 +440,7 @@ fun SettingsScreen(
                 }
             }
 
-            HorizontalDivider()
+            }
             Text(
                 "Notely " + com.example.notely.BuildConfig.VERSION_NAME + ". Offline notes. No analytics, no tracking.",
                 style = MaterialTheme.typography.bodySmall,

@@ -28,14 +28,13 @@ val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 
 /**
- * [look] chooses the whole-app look. It defaults to [ThemeLook.CLASSIC], which is what the app
- * ships, so a candidate look is only ever seen where something asks for it by name: the look
- * gallery that renders the choices. Nothing in the shipped screens passes it.
+ * The app's one look: Chromatic Studio. There is no second look to switch to; the light and dark
+ * palettes in Chromatic.kt are both designed on their own terms, and the theme mode setting picks
+ * between them exactly as it always did.
  */
 @Composable
 fun NotelyTheme(
     settings: AppSettings,
-    look: ThemeLook = ThemeLook.CLASSIC,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -45,45 +44,54 @@ fun NotelyTheme(
         ThemeMode.SYSTEM -> systemDark
     }
 
-    val palette = look.colors()
+    val skin = chromaticSkin(dark)
     val scheme = if (dark) {
         darkColorScheme(
-            primary = palette.darkAccent,
-            secondary = palette.darkSecondary,
-            tertiary = palette.darkSecondary,
-            background = palette.darkBackground,
-            surface = palette.darkBackground,
-            surfaceVariant = palette.darkSurface,
-            onSurface = palette.darkInk,
-            onBackground = palette.darkInk,
-            onSurfaceVariant = palette.darkInk.copy(alpha = 0.72f)
+            primary = skin.accent,
+            onPrimary = skin.onAccent,
+            secondaryContainer = skin.chip,
+            onSecondaryContainer = skin.chipInk,
+            outline = skin.glassBorder,
+            surfaceVariant = skin.chip,
+            error = Chromatic.Coral,
+            secondary = skin.accentAlt,
+            tertiary = skin.accentAlt,
+            background = skin.pageBottom,
+            surface = skin.glassStrong,
+            onSurface = skin.ink,
+            onBackground = skin.ink,
+            onSurfaceVariant = skin.inkSoft
         )
     } else {
         lightColorScheme(
-            primary = palette.lightAccent,
-            secondary = palette.lightSecondary,
-            tertiary = palette.lightSecondary,
-            background = palette.lightBackground,
-            surface = palette.lightBackground,
-            surfaceVariant = palette.lightSurface,
-            onSurface = palette.lightInk,
-            onBackground = palette.lightInk,
-            onSurfaceVariant = palette.lightInk.copy(alpha = 0.7f)
+            primary = skin.accent,
+            onPrimary = skin.onAccent,
+            secondaryContainer = skin.chip,
+            onSecondaryContainer = skin.chipInk,
+            outline = skin.glassBorder,
+            surfaceVariant = skin.chip,
+            error = Chromatic.Coral,
+            secondary = skin.accentAlt,
+            tertiary = skin.accentAlt,
+            background = skin.pageBottom,
+            surface = skin.glassStrong,
+            onSurface = skin.ink,
+            onBackground = skin.ink,
+            onSurfaceVariant = skin.inkSoft
         )
     }
 
     CompositionLocalProvider(LocalIsDarkTheme provides dark) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = look.typography(),
-            // The look's corner radius reaches the chrome too: the search field, the sheets, the
-            // buttons and the floating action button all take it.
+            typography = ChromaticTypography,
+            // Chromatic Studio's radii: cards 26, sheets and large surfaces 30, small ones 13.
             shapes = Shapes(
-                extraSmall = RoundedCornerShape((look.cornerDp() / 2).dp),
-                small = RoundedCornerShape(look.cornerDp().dp),
-                medium = RoundedCornerShape((look.cornerDp() + 4).dp),
-                large = RoundedCornerShape((look.cornerDp() + 8).dp),
-                extraLarge = RoundedCornerShape((look.cornerDp() + 12).dp)
+                extraSmall = RoundedCornerShape(13.dp),
+                small = RoundedCornerShape(18.dp),
+                medium = RoundedCornerShape(24.dp),
+                large = RoundedCornerShape(30.dp),
+                extraLarge = RoundedCornerShape(34.dp)
             ),
             content = content
         )

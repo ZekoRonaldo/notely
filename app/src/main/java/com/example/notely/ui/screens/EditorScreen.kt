@@ -104,6 +104,10 @@ import com.example.notely.domain.RichText
 import com.example.notely.ui.editor.FormatCommand
 import com.example.notely.ui.editor.FormatState
 import com.example.notely.ui.editor.FormattingBar
+import com.example.notely.ui.editor.EditorTopStrip
+import com.example.notely.ui.editor.chromaticBarTokens
+import com.example.notely.ui.theme.chromaticSkin
+import com.example.notely.ui.theme.LocalIsDarkTheme
 import com.example.notely.ui.editor.FormattingPanel
 import com.example.notely.ui.editor.RichTextStyle
 import androidx.compose.ui.text.input.OffsetMapping
@@ -413,60 +417,20 @@ fun EditorScreen(
     Scaffold(
         containerColor = skin.background,
         topBar = {
-            TopAppBar(
-                title = {},
-                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                    containerColor = skin.topBar,
-                    titleContentColor = skin.onTopBar,
-                    navigationIconContentColor = skin.onTopBar,
-                    actionIconContentColor = skin.onTopBar
-                ),
-                navigationIcon = {
-                    IconButton(onClick = {
-                        viewModel.saveNow()
-                        onBack()
-                    }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
+            EditorTopStrip(
+                checklistOn = settings.editorChecklist,
+                labelsOn = settings.editorLabels,
+                pinned = state.pinned,
+                onBack = {
+                    viewModel.saveNow()
+                    onBack()
                 },
-                actions = {
-                    val barButton = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = skin.onTopBar,
-                        disabledContentColor = skin.onTopBar.copy(alpha = 0.38f)
-                    )
-                    // The note's checklist and labels are optional: they live here, off by default,
-                    // and the writing screen is the note until he asks for them.
-                    IconButton(onClick = { viewModel.setShowChecklist(!settings.editorChecklist) }) {
-                        Icon(
-                            Icons.Filled.Check,
-                            contentDescription = if (settings.editorChecklist) "Hide checklist" else "Show checklist",
-                            tint = if (settings.editorChecklist) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
-                        )
-                    }
-                    IconButton(onClick = { viewModel.setShowLabels(!settings.editorLabels) }) {
-                        Icon(
-                            Icons.Filled.List,
-                            contentDescription = if (settings.editorLabels) "Hide labels" else "Show labels",
-                            tint = if (settings.editorLabels) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
-                        )
-                    }
-                    TextButton(onClick = { viewModel.openAi() }, colors = barButton) {
-                        Text("AI")
-                    }
-                    IconButton(onClick = { styleSheet = true }) {
-                        Icon(Icons.Filled.Create, contentDescription = "Note style")
-                    }
-                    IconButton(onClick = { viewModel.togglePin() }) {
-                        Icon(
-                            Icons.Filled.Star,
-                            contentDescription = if (state.pinned) "Unpin" else "Pin",
-                            tint = if (state.pinned) skin.onTopBar else skin.onTopBar.copy(alpha = 0.55f)
-                        )
-                    }
-                    IconButton(onClick = { viewModel.trash(onBack) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Move to trash")
-                    }
-                }
+                onChecklist = { viewModel.setShowChecklist(!settings.editorChecklist) },
+                onLabels = { viewModel.setShowLabels(!settings.editorLabels) },
+                onAi = { viewModel.openAi() },
+                onStyle = { styleSheet = true },
+                onPin = { viewModel.togglePin() },
+                onTrash = { viewModel.trash(onBack) }
             )
         },
         bottomBar = {
@@ -524,7 +488,7 @@ fun EditorScreen(
             if (settings.formattingBarMode == com.example.notely.domain.FormattingBarMode.ALWAYS ||
                 selEnd > selStart
             ) {
-                FormattingBar(tokens = tokens, state = formatState, onCommand = ::runCommand)
+                FormattingBar(tokens = chromaticBarTokens(tokens), state = formatState, onCommand = ::runCommand)
             }
             Column(
                 Modifier
@@ -922,6 +886,7 @@ fun EditorScreen(
 
     if (styleSheet) {
         ModalBottomSheet(
+            containerColor = chromaticSkin(LocalIsDarkTheme.current).glassStrong,
             onDismissRequest = { styleSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -954,6 +919,7 @@ fun EditorScreen(
 
     if (ai !is AiUi.Hidden) {
         ModalBottomSheet(
+            containerColor = chromaticSkin(LocalIsDarkTheme.current).glassStrong,
             onDismissRequest = { viewModel.closeAi() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -1212,7 +1178,7 @@ private fun FindReplaceDialog(
     var message by remember { mutableStateOf<String?>(null) }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large, color = chromaticSkin(LocalIsDarkTheme.current).glassStrong) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1303,7 +1269,7 @@ private fun LinkDialog(
     val preview = remember(url) { Links.normalise(url) }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large, color = chromaticSkin(LocalIsDarkTheme.current).glassStrong) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1353,7 +1319,7 @@ private fun LinkActionsDialog(
     onDismiss: () -> Unit
 ) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large) {
+        androidx.compose.material3.Surface(shape = MaterialTheme.shapes.large, color = chromaticSkin(LocalIsDarkTheme.current).glassStrong) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

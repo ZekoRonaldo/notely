@@ -269,9 +269,11 @@ private fun BarButton(
     strike: Boolean = false,
     onClick: () -> Unit
 ) {
+    // The active tool is filled with the app's violet-to-blue gradient and its glyph goes white;
+    // the rest are the bar's own ink on glass.
     val ink = when {
         !enabled -> tokens.text.copy(alpha = 0.4f)
-        active -> tokens.acc
+        active -> Color.White
         else -> tokens.text
     }
     val spoken = if (toggle) "$description, ${if (active) "on" else "off"}" else description
@@ -289,8 +291,14 @@ private fun BarButton(
             Modifier
                 .size(40.dp)
                 .background(
-                    if (active) tokens.acc.copy(alpha = 0.16f) else Color.Transparent,
-                    RoundedCornerShape(10.dp)
+                    if (active) {
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(com.example.notely.ui.theme.Chromatic.ElectricViolet, com.example.notely.ui.theme.Chromatic.RoyalBlue)
+                        )
+                    } else {
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                    },
+                    RoundedCornerShape(14.dp)
                 )
                 .clickable(enabled = enabled) { onClick() },
             contentAlignment = Alignment.Center

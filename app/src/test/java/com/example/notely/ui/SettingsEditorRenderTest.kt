@@ -46,7 +46,8 @@ class SettingsEditorRenderTest {
         compose.waitForIdle()
         compose.waitUntil(5_000) { compose.countWithText("Show formatting bar") > 0 }
         // Scroll the section's end into view so the whole block is on the picture.
-        compose.onNodeWithText("Google Drive sync").performScrollTo()
+        // The settings groups print their titles in small caps, so the node reads as the label.
+        compose.onNodeWithText("GOOGLE DRIVE SYNC").performScrollTo()
         compose.waitForIdle()
         compose.saveScreenshot(name)
     }
