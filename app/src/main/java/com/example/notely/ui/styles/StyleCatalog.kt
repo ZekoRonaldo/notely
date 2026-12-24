@@ -456,30 +456,38 @@ object StyleCatalog {
         "Slate" to Color(0xFF44506B)
     )
 
+    /** A wash of [tint] on white: the page itself takes the colour, faintly but visibly. */
+    private fun wash(tint: Color, amount: Float): Color = Color(
+        red = tint.red * amount + (1 - amount),
+        green = tint.green * amount + (1 - amount),
+        blue = tint.blue * amount + (1 - amount)
+    )
+
     private fun plainTokens(tint: Color): StyleTokens = tokens(
         id = "plain",
         label = "Plain",
         family = StyleFamily.PLAIN,
-        base = Color(0xFFFFFDF8),
+        // The page carries the colour: a warm paper at Forest, a cool sheet at Ink, and so on.
+        base = wash(tint, 0.10f),
         text = Color(0xFF1B1B1B),
         sub = Color(0xFF5E5E5E),
         acc = tint,
-        chipFill = Color(0xFFF1EEE6),
-        chipBorder = Color(0xFFDDD8CC),
+        chipFill = wash(tint, 0.06f),
+        chipBorder = wash(tint, 0.28f),
         chipText = Color(0xFF3A3A3A),
         radius = 16.dp,
         padH = 18.dp,
         padV = 16.dp,
-        borderColor = Color(0xFFE8E3D7),
+        borderColor = wash(tint, 0.22f),
         borderWidth = 1.dp,
-        panelFill = Color(0xFFF7F4EC),
-        panelBorder = Color(0xFFE8E3D7),
+        panelFill = wash(tint, 0.07f),
+        panelBorder = wash(tint, 0.22f),
         titleSize = 20.sp,
         titleLineHeight = 26.sp,
         bodySize = 14.sp,
         bodyLineHeight = 21.sp,
-        toolbarFill = Color(0xFFF7F4EC),
-        toolbarBorder = Color(0xFFE8E3D7),
+        toolbarFill = wash(tint, 0.07f),
+        toolbarBorder = wash(tint, 0.22f),
         editorBodySize = 16.sp,
         editorBodyLineHeight = 26.sp
     )
