@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import com.example.notely.domain.AppSettings
@@ -368,6 +370,59 @@ class ChromaticGalleryTest {
         }
         compose.waitForIdle()
         Thread.sleep(900)
+        compose.waitForIdle()
+        compose.saveScreenshot(name)
+    }
+
+    /** The dark settings screen scrolled to the sync block, where the labels were black on black. */
+    @Test
+    fun settingsDarkScrolled() {
+        seed()
+        compose.setContent {
+            NotelyTheme(settings = AppSettings(themeMode = ThemeMode.DARK)) {
+                SettingsScreen(viewModel = graph.settingsViewModel(), onBack = {})
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(500)
+        compose.waitForIdle()
+        compose.onNodeWithText("Sync details").performScrollTo()
+        compose.waitForIdle()
+        compose.saveScreenshot("chromatic-settings-dark-sync")
+    }
+
+    @Test
+    fun labelsDark() = labels("chromatic-labels-dark", dark = true)
+
+    @Test
+    fun archiveDark() {
+        seed()
+        val vm = graph.notesViewModel()
+        runBlocking {
+            val note = graph.notes.create(title = "Archived one", body = "Kept out of the main list.", labels = listOf("Work"))
+            graph.notes.setArchived(note.id, true)
+        }
+        compose.setContent {
+            NotelyTheme(settings = AppSettings(themeMode = ThemeMode.DARK)) {
+                LibraryScreen(viewModel = vm, onBack = {}, onOpenNote = {}, initialTab = 0)
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(700)
+        compose.waitForIdle()
+        compose.saveScreenshot("chromatic-archive-dark")
+    }
+
+    private fun labels(name: String, dark: Boolean) {
+        seed()
+        val vm = graph.notesViewModel()
+        compose.setContent {
+            NotelyTheme(settings = AppSettings(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT)) {
+                LabelsScreen(viewModel = vm, onBack = {}, onPickLabel = {})
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(700)
         compose.waitForIdle()
         compose.saveScreenshot(name)
     }
