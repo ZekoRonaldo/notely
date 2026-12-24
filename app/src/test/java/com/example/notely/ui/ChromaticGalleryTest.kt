@@ -262,6 +262,87 @@ class ChromaticGalleryTest {
         compose.saveScreenshot(name)
     }
 
+    /** The three notes he had on the phone, unlabelled and short, in both themes. */
+    private fun hisNotes(name: String, dark: Boolean) {
+        runBlocking {
+            graph.notes.create(
+                title = "Meeting, 24 Dec 2026",
+                body = "Date: People: Agenda 1.2. Decisions - Actions - Owner, what, by when Notes"
+            )
+            graph.notes.create(title = "Efeji2ik3", body = "Diskwiwow")
+            graph.notes.create(title = "Untitled", body = "")
+        }
+        val vm = graph.notesViewModel()
+        runBlocking { graph.settings.setLayout(ListLayout.TWO_COLUMN) }
+        compose.setContent {
+            NotelyTheme(settings = AppSettings(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, layout = ListLayout.TWO_COLUMN)) {
+                NotesListScreen(
+                    viewModel = vm,
+                    onOpenNote = {},
+                    onNewNote = {},
+                    onOpenSettings = {},
+                    onOpenMenu = {},
+                    archivedCount = 0,
+                    trashCount = 1,
+                    labelsCount = 0
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        compose.waitForIdle()
+        compose.saveScreenshot(name)
+    }
+
+    @Test
+    fun hisThreeNotesLight() = hisNotes("chromatic-hisnotes-light", dark = false)
+
+    @Test
+    fun hisThreeNotesDark() = hisNotes("chromatic-hisnotes-dark", dark = true)
+
+    /**
+     * The proof frame: six notes in the real store, each carrying a different style by hand, drawn
+     * by the notes list itself. Nothing is passed into a card; the list resolves every style.
+     */
+    private fun stylesThroughTheList(name: String, dark: Boolean) {
+        val styles = listOf("plain", "frosted_glass", "editorial_magazine", "aurora_dark", "terminal", "ticket")
+        runBlocking {
+            styles.forEachIndexed { index, style ->
+                val note = graph.notes.create(
+                    title = "Style ${index + 1}: " + style.replace('_', ' '),
+                    body = "A note written to show the face this style draws in the list, with enough text to fill it."
+                )
+                graph.notes.setCardStyle(note.id, style)
+            }
+        }
+        val vm = graph.notesViewModel()
+        runBlocking { graph.settings.setLayout(ListLayout.TWO_COLUMN) }
+        compose.setContent {
+            NotelyTheme(settings = AppSettings(themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, layout = ListLayout.TWO_COLUMN)) {
+                NotesListScreen(
+                    viewModel = vm,
+                    onOpenNote = {},
+                    onNewNote = {},
+                    onOpenSettings = {},
+                    onOpenMenu = {},
+                    archivedCount = 0,
+                    trashCount = 0,
+                    labelsCount = 0
+                )
+            }
+        }
+        compose.waitForIdle()
+        Thread.sleep(900)
+        compose.waitForIdle()
+        compose.saveScreenshot(name)
+    }
+
+    @Test
+    fun stylesThroughTheListLight() = stylesThroughTheList("chromatic-styles-list-light", dark = false)
+
+    @Test
+    fun stylesThroughTheListDark() = stylesThroughTheList("chromatic-styles-list-dark", dark = true)
+
     @Test
     fun editorLight() = editor("chromatic-editor-light", dark = false)
 

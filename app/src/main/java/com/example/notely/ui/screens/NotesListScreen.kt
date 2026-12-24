@@ -80,6 +80,7 @@ internal fun Note.toCardData(
         position = position,
         indexInCategory = indexInCategory,
         styleId = styleId.id,
+        styleChosen = cardStyle != null,
         meta = StyleMeta(
             author = fields.author,
             rating = fields.rating,
