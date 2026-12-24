@@ -25,6 +25,8 @@ sealed class AiError(message: String) : Exception(message) {
     class Blocked(reason: String) : AiError("Gemini refused this request: $reason")
     class Empty : AiError("Gemini returned nothing. Try again, or reword the note.")
     class Server(code: Int, body: String) : AiError("Gemini returned HTTP $code. $body")
+    /** The model is there but busy. Worth a retry in a moment, and said plainly. */
+    class Busy : AiError("Gemini is busy right now, so this did not run. Your note is untouched. Try again in a moment.")
 }
 
 @Serializable
@@ -37,12 +39,13 @@ internal data class Content(val role: String = "user", val parts: List<Part> = e
 internal data class SystemInstruction(val parts: List<Part> = emptyList())
 
 /**
- * How hard the model is allowed to think before answering. Rewrites and new notes want an answer in
- * a second or two, so the app asks for LOW rather than taking the model's default of HIGH.
- * The five levels are MINIMAL, LOW, MEDIUM, HIGH and XHIGH; the field names are Google's own.
+ * How hard the model is allowed to think before answering. A rewrite of a short note wants its
+ * answer in a second or two, so the app asks for MINIMAL, the lowest level the model accepts, and
+ * sets it explicitly rather than taking a default. The levels are MINIMAL, LOW, MEDIUM, HIGH and
+ * XHIGH; the field names are Google's own.
  */
 @Serializable
-internal data class ThinkingConfig(val thinkingLevel: String = "LOW")
+internal data class ThinkingConfig(val thinkingLevel: String = "MINIMAL")
 
 @Serializable
 internal data class GenerationConfig(
@@ -113,6 +116,7 @@ class GeminiClient @Inject constructor(
                 throw when (res.code) {
                     401, 403 -> AiError.InvalidKey()
                     429 -> AiError.Quota()
+                    503, 529 -> AiError.Busy()
                     408, 504 -> AiError.Timeout()
                     else -> AiError.Server(res.code, text.take(300))
                 }
@@ -138,10 +142,15 @@ class GeminiClient @Inject constructor(
 
     companion object {
         /**
-         * The model the app asks for, fixed rather than a setting: Google's model page lists it as
-         * `gemini-helium`, available on the free tier, and it takes the thinking level above.
+         * The model the app asks for, fixed rather than a setting.
+         *
+         * It was `gemini-helium`, which is the strongest model of the family and was too slow under
+         * load: answers took many seconds and sometimes came back as "the model is having high
+         * load". This is `gemini-3.5-flash-lite`, which Google's model page calls its fastest and
+         * most cost-effective model, generally available, on the free tier, and which takes the
+         * thinking level above. A short note rewrite does not need a frontier model.
          */
-        const val MODEL = "gemini-helium"
+        const val MODEL = "gemini-3.5-flash-lite"
 
         private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
