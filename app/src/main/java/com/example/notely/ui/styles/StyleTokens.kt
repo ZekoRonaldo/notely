@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.sp
  * the words it prints. Card and editor both read from the same [StyleTokens], which is what keeps
  * the outside and the inside of a note looking like one design.
  */
-enum class StyleFamily { GLASS, EDITORIAL, AURORA, TERMINAL, TICKET }
+enum class StyleFamily { GLASS, EDITORIAL, AURORA, TERMINAL, TICKET, PLAIN }
 
 /** Where a backdrop circle hangs from. Offsets are measured from that corner. */
 enum class BlobAnchor { TOP_START, TOP_END, BOTTOM_START, BOTTOM_END, FREE }
