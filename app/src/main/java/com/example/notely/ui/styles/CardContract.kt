@@ -55,6 +55,8 @@ data class NoteCardData(
     val indexInCategory: Int = 0,
     /** The style this note resolved to. Set before the card is drawn. */
     val styleId: String = StyleCatalog.fallback.id,
+    /** True when the note carries this style by hand rather than from the automatic mapping. */
+    val styleChosen: Boolean = false,
     val selected: Boolean = false,
     val meta: StyleMeta = StyleMeta()
 ) {
