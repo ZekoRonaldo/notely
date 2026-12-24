@@ -160,6 +160,9 @@ class NotesRepository @Inject constructor(
     /** Saves the card style chosen by hand, or clears it so the app decides again. */
     suspend fun setCardStyle(id: String, styleId: String?) = mutate(id) { it.copy(cardStyle = styleId) }
 
+    /** The plain style's own colour index. Other styles ignore it. */
+    suspend fun setColor(id: String, color: Int) = mutate(id) { it.copy(color = color) }
+
     suspend fun setStyleMeta(id: String, json: String?) = mutate(id) { it.copy(styleMeta = json) }
 
     /** Stores the note formatting layer, or clears it when the value is null. */
