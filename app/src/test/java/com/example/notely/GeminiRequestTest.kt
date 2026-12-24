@@ -22,24 +22,24 @@ class GeminiRequestTest {
     private val json = Json { encodeDefaults = true }
 
     @Test
-    fun theModelIsHelium() {
-        assertEquals("gemini-helium", GeminiClient.MODEL)
+    fun theModelIsTheFastOne() {
+        assertEquals("gemini-3.5-flash-lite", GeminiClient.MODEL)
     }
 
     @Test
-    fun theRequestBodyAsksForLowThinking() {
+    fun theRequestBodyAsksForTheLowestThinking() {
         val request = GenerateRequest(
             contents = listOf(Content(parts = listOf(Part("Rewrite this note.")))),
             systemInstruction = SystemInstruction(listOf(Part(PromptTemplates.systemPrompt(AiAction.PROFESSIONAL))))
         )
         val payload = json.encodeToString(GenerateRequest.serializer(), request)
         assertTrue(payload.contains("\"thinkingConfig\""))
-        assertTrue(payload.contains("\"thinkingLevel\":\"LOW\""))
+        assertTrue(payload.contains("\"thinkingLevel\":\"MINIMAL\""))
     }
 
     @Test
-    fun theLowLevelIsTheDefaultTheAppSends() {
+    fun theLowestLevelIsTheDefaultTheAppSends() {
         val payload = json.encodeToString(GenerateRequest.serializer(), GenerateRequest(contents = emptyList()))
-        assertTrue(payload.contains("\"thinkingLevel\":\"LOW\""))
+        assertTrue(payload.contains("\"thinkingLevel\":\"MINIMAL\""))
     }
 }
