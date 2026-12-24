@@ -150,13 +150,16 @@ fun ChromaticNoteCard(
 
 @Composable
 private fun SmallChip(text: String, fill: Color, ink: Color) {
+    // The locale comes from the composition, not from Locale.getDefault(), so the chip re-reads it
+    // when the device language changes.
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     Box(
         Modifier
             .background(fill, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
-            text = text.uppercase(Locale.getDefault()),
+            text = text.uppercase(locale),
             fontFamily = Poppins,
             fontWeight = FontWeight.Bold,
             fontSize = 9.sp,
@@ -258,6 +261,7 @@ private val creamPairs = listOf(
 
 @Composable
 private fun LightFace(data: NoteCardData, skin: ChromaticSkin, shape: RoundedCornerShape) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val pair = creamPairs[tintOf(data, creamPairs.size)]
     val top = if (skin.dark) Color(0xFF2A2440) else pair.first
     val bottom = if (skin.dark) Color(0xFF1E1936) else pair.second
@@ -287,7 +291,7 @@ private fun LightFace(data: NoteCardData, skin: ChromaticSkin, shape: RoundedCor
             Row(verticalAlignment = Alignment.Top) {
                 // The big coloured initial the reference sets beside the body.
                 Text(
-                    text = (data.title.ifBlank { data.preview }).take(1).uppercase(Locale.getDefault()),
+                    text = (data.title.ifBlank { data.preview }).take(1).uppercase(locale),
                     fontFamily = Poppins,
                     fontWeight = FontWeight.Bold,
                     fontSize = 30.sp,
