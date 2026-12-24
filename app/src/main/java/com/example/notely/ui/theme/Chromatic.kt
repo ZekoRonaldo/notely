@@ -159,7 +159,13 @@ fun GlassSurface(
             )
             .background(if (strong) skin.glassStrong else skin.glass, shape)
             .border(1.dp, border, shape)
-    ) { content() }
+    ) {
+        // Text inside a glass surface takes the surface's ink. Without this, any text that does
+        // not name a colour falls back to Compose's default black, which is invisible in dark.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides skin.ink
+        ) { content() }
+    }
 }
 
 /**
@@ -199,7 +205,9 @@ fun ChromaticPage(
                     )
                 )
         )
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides skin.ink
+        ) { content() }
     }
 }
 
