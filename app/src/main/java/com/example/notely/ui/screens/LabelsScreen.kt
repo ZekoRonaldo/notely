@@ -41,18 +41,7 @@ fun LabelsScreen(
 ) {
     val labels by viewModel.labels.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Labels", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    ChromaticScaffold(title = "Labels", subtitle = "Every label in use, with its count", onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (labels.isEmpty()) {
                 Column(
