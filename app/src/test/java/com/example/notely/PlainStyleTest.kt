@@ -5,6 +5,7 @@ import com.example.notely.domain.NoteStyleId
 import com.example.notely.ui.styles.StyleCatalog
 import com.example.notely.ui.styles.StyleCards
 import com.example.notely.ui.theme.ThemeLook
+import com.example.notely.ui.theme.colors
 import com.example.notely.ai.AiError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
