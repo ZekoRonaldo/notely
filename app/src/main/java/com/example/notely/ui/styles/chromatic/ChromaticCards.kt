@@ -68,32 +68,50 @@ private val featuredStyles = setOf(NoteStyleId.EDITORIAL_MAGAZINE.id, NoteStyleI
 /**
  * The face a note draws with. Presentation only.
  *
- * The note's own label decides the family, in English or Arabic, and the style it resolved to is
- * the fallback when it has no label. A note with no label never becomes a reminder or a technical
- * card: the app's automatic mapping hands those styles out by hash, and a grid where every other
- * note is a full-width reminder is not what the reference shows.
+ * The note's own style decides the face, so a note keeps the identity it was given: Plain and
+ * Frosted glass are the cream card, the editorial styles are the coral featured card, the aurora
+ * and habit styles are the navy atmospheric card, the code styles are the navy technical card and
+ * the ticket style is the mint reminder card. A label that says reminder wins over the style, so a
+ * note he files under Reminders is a reminder card whatever style it carries. Only a note with
+ * neither a label nor a style the app recognises falls back to the compact or cream card by length.
  */
 fun chromaticPersonalityOf(data: NoteCardData): ChromaticPersonality {
     val text = data.tags.joinToString(" ").lowercase(Locale.getDefault())
-    fun has(vararg words: String) = words.any { text.contains(it) }
+    val labelledReminder = text.contains("remind") || text.contains("event") ||
+        text.contains("تذكير") || text.contains("مواعيد") || text.contains("حدث")
+    if (labelledReminder) return ChromaticPersonality.REMINDER
 
-    return when {
-        has("remind", "event", "تذكير", "مواعيد", "حدث") -> ChromaticPersonality.REMINDER
-        has("code", "debug", "log", "dev", "كود", "برمجة", "سجلات") -> ChromaticPersonality.TECHNICAL
-        has("focus", "project", "work", "goal", "habit", "routine", "voice", "تركيز", "عمل", "مشروع", "هدف", "عادة", "روتين", "صوت") ->
-            ChromaticPersonality.ATMOSPHERIC
-        has("writ", "essay", "article", "reading", "book", "plan", "travel", "trip", "مقال", "كتابة", "قراءة", "كتب", "خطة", "سفر") ->
+    // The code styles only read as code when the note says so: the app's automatic mapping hands
+    // them out by hash, and a meeting note in a monospace card with a wifi glyph is nonsense.
+    val labelledCode = text.contains("code") || text.contains("debug") || text.contains("log") ||
+        text.contains("كود") || text.contains("سجلات")
+
+    val style = NoteStyleId.fromId(data.styleId)
+    val codeNote = labelledCode || (data.styleChosen && (style == NoteStyleId.TERMINAL || style == NoteStyleId.LOGCAT))
+    val reminderNote = data.styleChosen && style == NoteStyleId.TICKET
+    if (codeNote) return ChromaticPersonality.TECHNICAL
+    if (reminderNote) return ChromaticPersonality.REMINDER
+
+    return when (style) {
+        NoteStyleId.TICKET -> ChromaticPersonality.FEATURED
+        NoteStyleId.TERMINAL, NoteStyleId.LOGCAT -> ChromaticPersonality.LIGHT
+        NoteStyleId.AURORA_DARK, NoteStyleId.AURORA_RING, NoteStyleId.HABIT_STREAK,
+        NoteStyleId.GLASS_VOICE -> ChromaticPersonality.ATMOSPHERIC
+        NoteStyleId.EDITORIAL_MAGAZINE, NoteStyleId.BOOK_REVIEW, NoteStyleId.GLASS_DAWN ->
             ChromaticPersonality.FEATURED
-        data.preview.length < 90 && data.checklistTotal == 0 -> ChromaticPersonality.COMPACT
-        else -> ChromaticPersonality.LIGHT
+        NoteStyleId.FROSTED_GLASS -> ChromaticPersonality.COMPACT
+        NoteStyleId.PLAIN, null ->
+            if (data.preview.length < 90 && data.checklistTotal == 0) {
+                ChromaticPersonality.COMPACT
+            } else {
+                ChromaticPersonality.LIGHT
+            }
     }
 }
 
 /** The faces the reference draws across both columns. */
-fun chromaticSpansFullWidth(data: NoteCardData): Boolean = when (chromaticPersonalityOf(data)) {
-    ChromaticPersonality.REMINDER, ChromaticPersonality.TECHNICAL -> true
-    else -> false
-}
+fun chromaticSpansFullWidth(data: NoteCardData): Boolean =
+    chromaticPersonalityOf(data) == ChromaticPersonality.REMINDER
 
 private fun tintOf(data: NoteCardData, count: Int): Int = Math.floorMod(data.id.hashCode(), count)
 
