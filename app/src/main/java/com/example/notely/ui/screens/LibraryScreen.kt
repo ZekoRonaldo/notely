@@ -57,23 +57,13 @@ fun LibraryScreen(
     var askToEmptyTrash by remember { mutableStateOf(false) }
 
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Archive and trash", fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (tab == 1 && trash.isNotEmpty()) {
-                        TextButton(onClick = { askToEmptyTrash = true }) {
-                            Text("Empty trash")
-                        }
-                    }
-                }
-            )
+    ChromaticScaffold(
+        title = "Archive and trash",
+        onBack = onBack,
+        actions = {
+            if (tab == 1 && trash.isNotEmpty()) {
+                ChromaticChip(label = "Empty trash", selected = false, onClick = { askToEmptyTrash = true })
+            }
         }
     ) { padding ->
         Column(
