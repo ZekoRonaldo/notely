@@ -71,18 +71,6 @@ fun SettingsScreen(
     val signInError by viewModel.signInError.collectAsStateWithLifecycle()
     var keyText by remember { mutableStateOf("") }
 
-    var showCardStyles by remember { mutableStateOf(false) }
-    if (showCardStyles) {
-        Dialog(
-            onDismissRequest = { showCardStyles = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(Modifier.fillMaxSize()) {
-                CardStyleScreen(onClose = { showCardStyles = false })
-            }
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -173,16 +161,6 @@ fun SettingsScreen(
                             label = { Text(style.label) }
                         )
                     }
-                }
-            }
-            OutlinedButton(onClick = { showCardStyles = true }) {
-                Text("See all thirteen styles")
-            }
-            if (com.example.notely.BuildConfig.DEBUG) {
-                // Debug builds only: the style gallery the spec asks for, card and editor top for
-                // all thirteen with synthetic notes. It never ships in a release build.
-                OutlinedButton(onClick = { showCardStyles = true }) {
-                    Text("Style gallery (debug)")
                 }
             }
             Text("Gemini AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
