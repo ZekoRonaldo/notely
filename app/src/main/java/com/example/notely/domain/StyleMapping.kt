@@ -57,7 +57,11 @@ object StyleMapping {
     )
 
     /** The styles the fallback hash spreads over, in the spec's order. */
-    private val fallbackOrder = NoteStyleId.entries
+    /**
+     * The styles the automatic fallback may hand out. Plain is not one of them: it is the default
+     * for a new note, chosen when the note is made, not something a hash assigns to an old one.
+     */
+    private val fallbackOrder = NoteStyleId.entries.filter { it != NoteStyleId.PLAIN }
 
     /**
      * [categories] is the note's labels, first one first. [hasAudio] marks a note that carries an
