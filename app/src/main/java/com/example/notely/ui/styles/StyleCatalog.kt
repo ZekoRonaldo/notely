@@ -442,8 +442,57 @@ object StyleCatalog {
         editorBodyLineHeight = 25.sp
     )
 
+
+    /**
+     * The plain style: the default for a new note. It is paper, ink and one accent, with no
+     * decoration at all, and it is the only style with a choice of colours inside it. The five tints
+     * below are its own; no other style reads them.
+     */
+    val plainTints: List<Pair<String, Color>> = listOf(
+        "Forest" to Color(0xFF2F6B57),
+        "Ink" to Color(0xFF1F4E8C),
+        "Amber" to Color(0xFF8A5A12),
+        "Rose" to Color(0xFF9C3357),
+        "Slate" to Color(0xFF44506B)
+    )
+
+    private fun plainTokens(tint: Color): StyleTokens = tokens(
+        id = "plain",
+        label = "Plain",
+        family = StyleFamily.PLAIN,
+        base = Color(0xFFFFFDF8),
+        text = Color(0xFF1B1B1B),
+        sub = Color(0xFF5E5E5E),
+        acc = tint,
+        chipFill = Color(0xFFF1EEE6),
+        chipBorder = Color(0xFFDDD8CC),
+        chipText = Color(0xFF3A3A3A),
+        radius = 16.dp,
+        padH = 18.dp,
+        padV = 16.dp,
+        borderColor = Color(0xFFE8E3D7),
+        borderWidth = 1.dp,
+        panelFill = Color(0xFFF7F4EC),
+        panelBorder = Color(0xFFE8E3D7),
+        titleSize = 20.sp,
+        titleLineHeight = 26.sp,
+        bodySize = 14.sp,
+        bodyLineHeight = 21.sp,
+        toolbarFill = Color(0xFFF7F4EC),
+        toolbarBorder = Color(0xFFE8E3D7),
+        editorBodySize = 16.sp,
+        editorBodyLineHeight = 26.sp
+    )
+
+    /** The plain style with one of its own five colours, chosen by the note's colour index. */
+    fun plainTinted(index: Int): StyleTokens =
+        plainTokens(plainTints[index.coerceIn(0, plainTints.size - 1)].second)
+
+    val plain: StyleTokens get() = plainTinted(0)
+
     /** The thirteen, in the spec's order. */
     val all: List<StyleTokens> = listOf(
+        plain,
         frostedGlass,
         glassDawn,
         glassVoice,
