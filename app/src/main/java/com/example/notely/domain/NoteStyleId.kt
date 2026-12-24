@@ -5,6 +5,7 @@ package com.example.notely.domain
  * been written to a database. The drawing for each one lives in ui/styles.
  */
 enum class NoteStyleId(val id: String, val label: String) {
+    PLAIN("plain", "Plain"),
     FROSTED_GLASS("frosted_glass", "Frosted glass"),
     GLASS_DAWN("glass_dawn", "Glass dawn"),
     GLASS_VOICE("glass_voice", "Glass voice"),
